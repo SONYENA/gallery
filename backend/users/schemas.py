@@ -61,7 +61,11 @@ class UpdateMeRequest(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "example": {"nickname": "haneul", "bio": "여행과 일상을 기록하는 사진가"}
+            "example": {
+                "nickname": "haneul",
+                "bio": "여행과 일상을 기록하는 사진가",
+                "profile_image_id": 1,
+            }
         }
     )
 

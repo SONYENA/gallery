@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # 업로드 파일 저장 폴더와, 응답에 넣을 파일 주소의 앞부분
     media_dir: str = "media"
     media_base_url: str = "/media"
+    # 카카오 개발자센터 > 내 애플리케이션 > 앱 키 > REST API 키 (장소 검색).
+    # 없으면 장소 검색만 비활성화된다.
+    kakao_rest_api_key: SecretStr | None = None
 
 
 @lru_cache
