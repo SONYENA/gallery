@@ -17,7 +17,7 @@ def get_by_email(db: Session, email: str) -> User | None:
 
 
 def create(db: Session, username: str, password_hash: str) -> User:
-    user = User(username=username, password_hash=password_hash)
+    user = User(username=username, nickname=username, password_hash=password_hash)
     db.add(user)
     db.commit()
     return user
