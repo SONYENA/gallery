@@ -7,7 +7,7 @@ from core.config import get_settings
 class LocalStorage:
     """업로드 파일을 서버 디스크에 저장한다.
 
-    배포할 때 S3 같은 외부 저장소로 바꾸려면 같은 메서드(save, delete, url)를 가진
+    배포할 때 S3 같은 외부 저장소로 바꾸려면 같은 메서드(save, exists, delete, url)를 가진
     클래스를 만들고 get_storage()에서 그것을 반환하면 된다.
     """
 
@@ -19,6 +19,9 @@ class LocalStorage:
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+
+    def exists(self, key: str) -> bool:
+        return (self.root / key).is_file()
 
     def delete(self, key: str) -> None:
         (self.root / key).unlink(missing_ok=True)

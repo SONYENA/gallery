@@ -13,7 +13,7 @@
 | 0 | `core` 보강 (Alembic) | ✅ |
 | 1 | `signup`, `login` | ✅ |
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
-| 3 | `uploads` ✅, `places` ✅, `music` | 🟡 |
+| 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions`, `artworks`, `blocks` | ⬜ (`artworks` 불러오기 ❓) |
 | 5 | `follows`, `home`, `likes`, `guestbook` | ⬜ |
 | 6 | `search`, `recommendations` | ⬜ |
@@ -85,13 +85,23 @@
 - 검색 결과는 저장하지 않습니다. 고른 장소는 전시회 기본 정보(`PATCH /exhibitions/{id}`)에 이름·주소·좌표·카카오맵 링크로 저장합니다.
 - 화면 11의 "네이버 지도에서 보기"는 "카카오맵에서 보기"로 바뀌어야 합니다 (디자인 수정 필요). 링크는 `map_url`을 씁니다.
 
-## music (화면 C4, C4-2)
+## music ✅ (화면 C4, C4-2, 10) — 16곡 (장르별 4곡), 직접 듣고 확정 필요
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/music/tracks` | 🔑 | 배경음악 목록. 제목, 길이, 분위기, 재생 URL, 저작자 표시 정보 |
+| GET | `/music/tracks` | 🔑 | 장르별 배경음악 목록. 곡마다 제목, 아티스트, 길이(초), 재생 주소, 라이선스, 원곡 링크 |
 
-Jamendo 곡을 골라 DB에 미리 넣어 둡니다. CC 라이선스는 저작자 표시가 의무라 곡마다 작곡가와 라이선스를 저장합니다.
+- 장르: 잔잔한(calm), 밝은(bright), 몽환적인(dreamy), 클래식(classical). 장르마다 3~4곡 (`music/genres.py`)
+- "음악 없음"은 곡이 아니라 선택 안 함(`null`). 고른 곡과 "관람 시 자동 재생" 여부는 `exhibitions`에 저장
+- **라이선스:** CC BY, CC BY-SA만 허용 (상업적 이용·편집 가능). NC(비영리), ND(변경 금지)는 자동으로 제외
+- **저작자 표시 필수:** 곡이 재생되는 화면(관람 플레이어)에 곡 제목, 아티스트, 라이선스를 표시해야 함 → 디자인에 추가 필요
+- 음원은 Jamendo에서 받아 우리 저장소(`media/music/`)에 둡니다. 원곡이 내려가도 전시회 음악이 깨지지 않습니다.
+
+**곡 관리 방법** (backend 폴더에서, `.env`에 `JAMENDO_CLIENT_ID` 필요)
+1. `python -m music.search calm`: 쓸 수 있는 후보 곡 보기
+2. `music/catalog.json`에 장르별로 고른 곡 id 적기 (적은 순서 = 화면 순서)
+3. `python -m music.sync`: 음원을 받아 DB에 반영. 목록에서 뺀 곡은 "사용 안 함"
+- 배포 서버에서도 `python -m music.sync`를 한 번 실행해야 합니다 (음원 파일은 Git에 올리지 않음).
 
 ## exhibitions (화면 C1~C7, C5, D5~D7, 9, 10, 11)
 
