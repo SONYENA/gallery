@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException
 
 
 class FieldError(BaseModel):
@@ -61,6 +62,25 @@ async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     )
 
 
+_HTTP_ERRORS = {
+    400: ("BAD_REQUEST", "요청 형식이 올바르지 않습니다."),
+    404: ("NOT_FOUND", "요청한 주소를 찾을 수 없습니다."),
+    405: ("METHOD_NOT_ALLOWED", "지원하지 않는 요청 방식입니다."),
+}
+
+
+async def _handle_http_error(_: Request, exc: HTTPException) -> JSONResponse:
+    # FastAPI·Starlette가 직접 내는 오류(없는 주소, 본문 해석 실패 등)도 같은 형식으로 맞춘다.
+    code, message = _HTTP_ERRORS.get(
+        exc.status_code, ("HTTP_ERROR", "요청을 처리할 수 없습니다.")
+    )
+    return JSONResponse(
+        ErrorResponse(code=code, message=message).model_dump(),
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),
+    )
+
+
 async def _handle_validation_error(
     _: Request, exc: RequestValidationError
 ) -> JSONResponse:
@@ -82,4 +102,5 @@ async def _handle_validation_error(
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
+    app.add_exception_handler(HTTPException, _handle_http_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)

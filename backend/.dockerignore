@@ -2,6 +2,7 @@
 **/__pycache__
 .pytest_cache
 .env
+media
 tests
 requirements-dev.txt
 Dockerfile

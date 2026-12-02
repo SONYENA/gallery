@@ -11,13 +11,17 @@ class Settings(BaseSettings):
 
     # 기본값을 두지 않아, 설정 없이 배포되면 서버가 시작되지 않는다.
     jwt_secret_key: str = Field(min_length=32)
-    access_token_expire_minutes: int = Field(default=60, gt=0)
+    access_token_expire_minutes: int = Field(default=30, gt=0)
+    refresh_token_expire_days: int = Field(default=30, gt=0)
     db_host: str = "localhost"
     db_port: int = 3306
     db_user: str
     db_password: SecretStr
     db_name: str = "gallery"
     cors_origins: list[str] = []
+    # 업로드 파일 저장 폴더와, 응답에 넣을 파일 주소의 앞부분
+    media_dir: str = "media"
+    media_base_url: str = "/media"
 
 
 @lru_cache
