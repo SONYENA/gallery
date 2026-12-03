@@ -133,11 +133,11 @@ def update_settings(
     "/exhibitions/{exhibition_id}/publish-check",
     response_model=PublishCheckResponse,
     summary="발행 전 확인 (D6)",
-    description="항목별 완료 여부와 빠진 필드를 알려줍니다. 작품 등록 확인은 작품 기능과 함께 추가됩니다.",
+    description="기본 정보, 전시관 꾸미기, 작품 등록(1점 이상) 완료 여부와 빠진 항목을 알려줍니다.",
     responses=UNAUTHORIZED | NOT_FOUND,
 )
 def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> PublishCheckResponse:
-    return service.publish_check(service.get_owned(db, exhibition_id, user))
+    return service.publish_check(db, service.get_owned(db, exhibition_id, user))
 
 
 @router.post(
@@ -145,7 +145,7 @@ def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession)
     response_model=ExhibitionResponse,
     summary="전시회 발행 (D7)",
     description=(
-        "필수 항목(제목, 카테고리, 대표 이미지, 테마, 레이아웃)을 확인하고 발행합니다. "
+        "필수 항목(제목, 카테고리, 대표 이미지, 테마, 레이아웃, 작품 1점 이상)을 확인하고 발행합니다. "
         "빠진 항목이 있으면 422와 함께 `errors`에 모두 알려줍니다. 이미 발행한 전시는 그대로 돌려줍니다."
     ),
     responses=OWNER_ONLY,

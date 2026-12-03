@@ -261,7 +261,7 @@ class MyExhibitionsResponse(BaseModel):
 
 
 class PublishCheck(BaseModel):
-    key: Literal["basic_info", "design"]
+    key: Literal["basic_info", "design", "artworks"]
     label: str
     done: bool
     missing: list[str] = Field(description="아직 입력하지 않은 항목의 필드 이름")
@@ -269,4 +269,5 @@ class PublishCheck(BaseModel):
 
 class PublishCheckResponse(BaseModel):
     ready: bool
+    artwork_count: int = Field(description="등록한 작품 수 (\"작품 12점 등록 완료\")")
     checks: list[PublishCheck]

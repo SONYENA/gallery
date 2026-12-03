@@ -57,6 +57,12 @@ def _translate(error: dict) -> str:
             return "입력값이 올바르지 않습니다."
 
 
+def _field_name(loc: tuple) -> str:
+    # ("body", "tags", 0)처럼 목록 항목 오류는 위치 번호 대신 목록의 필드 이름("tags")을 쓴다.
+    names = [part for part in loc if isinstance(part, str)]
+    return names[-1] if names else "body"
+
+
 async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         exc.body.model_dump(), status_code=exc.status_code, headers=exc.headers
@@ -88,7 +94,7 @@ async def _handle_validation_error(
     # FastAPI 기본 422 응답은 입력값을 그대로 되돌려주므로(비밀번호 포함) 사용하지 않는다.
     errors = [
         FieldError(
-            field="body" if e["type"] == "json_invalid" else str(e["loc"][-1]),
+            field="body" if e["type"] == "json_invalid" else _field_name(e["loc"]),
             message=_translate(e),
         )
         for e in exc.errors()
