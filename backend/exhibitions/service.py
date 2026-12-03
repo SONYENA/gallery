@@ -5,6 +5,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from core.exceptions import AppError, FieldError
+from artworks import repository as artworks
 from exhibitions import repository
 from exhibitions.models import Exhibition
 from exhibitions.schemas import (
@@ -181,21 +182,35 @@ def _missing(exhibition: Exhibition, required: dict[str, str]) -> list[str]:
     return [field for field in required if getattr(exhibition, field) is None]
 
 
-def publish_check(exhibition: Exhibition) -> PublishCheckResponse:
+ARTWORKS_MESSAGE = "작품을 1점 이상 등록해 주세요."
+
+
+def publish_check(db: Session, exhibition: Exhibition) -> PublishCheckResponse:
     basic = _missing(exhibition, REQUIRED_BASIC)
     design = _missing(exhibition, REQUIRED_DESIGN)
+    artwork_count = artworks.count_by_exhibition(db, exhibition.id)
     checks = [
         PublishCheck(key="basic_info", label="기본 정보 입력", done=not basic, missing=basic),
         PublishCheck(key="design", label="전시관 꾸미기", done=not design, missing=design),
+        PublishCheck(
+            key="artworks",
+            label=f"작품 {artwork_count}점 등록",
+            done=artwork_count > 0,
+            missing=[] if artwork_count else ["artworks"],
+        ),
     ]
-    return PublishCheckResponse(ready=all(c.done for c in checks), checks=checks)
+    return PublishCheckResponse(
+        ready=all(c.done for c in checks), artwork_count=artwork_count, checks=checks
+    )
 
 
-def _ensure_publishable(exhibition: Exhibition) -> None:
+def _ensure_publishable(db: Session, exhibition: Exhibition) -> None:
     missing = _missing(exhibition, REQUIRED_BASIC) + _missing(exhibition, REQUIRED_DESIGN)
+    if artworks.count_by_exhibition(db, exhibition.id) == 0:
+        missing.append("artworks")
     if not missing:
         return
-    messages = REQUIRED_BASIC | REQUIRED_DESIGN
+    messages = REQUIRED_BASIC | REQUIRED_DESIGN | {"artworks": ARTWORKS_MESSAGE}
     raise AppError(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "EXHIBITION_NOT_READY",
@@ -220,7 +235,7 @@ def _save(db: Session, exhibition: Exhibition) -> Exhibition:
         _validate_dates(exhibition)
         # 이미 발행한 전시에서 필수 항목을 지우면 화면이 깨지므로 막는다.
         if exhibition.status == "published":
-            _ensure_publishable(exhibition)
+            _ensure_publishable(db, exhibition)
     except AppError:
         db.rollback()
         raise
@@ -297,7 +312,7 @@ def _new_slug(db: Session) -> str:
 
 
 def publish(db: Session, exhibition: Exhibition) -> Exhibition:
-    _ensure_publishable(exhibition)
+    _ensure_publishable(db, exhibition)
     if exhibition.status != "published":
         exhibition.status = "published"
         exhibition.published_at = datetime.now(UTC)

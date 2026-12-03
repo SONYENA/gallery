@@ -40,6 +40,12 @@ def make_ready(client, headers, exhibition_id, **settings):
         headers=headers,
         json={"theme": "warm_beige", "layout": "wall"},
     )
+    res = client.post(
+        f"{BASE}/{exhibition_id}/artworks",
+        headers=headers,
+        json={"image_id": image["id"], "title": "바다의 오후"},
+    )
+    assert res.status_code == 201, res.json()
     if settings:
         client.patch(f"{BASE}/{exhibition_id}/settings", headers=headers, json=settings)
 
@@ -243,15 +249,21 @@ def test_publish_check_and_publish(client):
     assert check["ready"] is False
     assert check["checks"][0]["missing"] == ["title", "category", "cover_image_id"]
     assert check["checks"][1]["missing"] == ["theme", "layout"]
+    assert check["checks"][2] == {
+        "key": "artworks", "label": "작품 0점 등록", "done": False, "missing": ["artworks"],
+    }
+    assert check["artwork_count"] == 0
 
     res = client.post(f"{BASE}/{exhibition_id}/publish", headers=headers)
     assert res.status_code == 422 and res.json()["code"] == "EXHIBITION_NOT_READY"
     assert [e["field"] for e in res.json()["errors"]] == [
-        "title", "category", "cover_image_id", "theme", "layout",
+        "title", "category", "cover_image_id", "theme", "layout", "artworks",
     ]
 
     make_ready(client, headers, exhibition_id)
-    assert client.get(f"{BASE}/{exhibition_id}/publish-check", headers=headers).json()["ready"]
+    check = client.get(f"{BASE}/{exhibition_id}/publish-check", headers=headers).json()
+    assert check["ready"] and check["artwork_count"] == 1
+    assert check["checks"][2]["label"] == "작품 1점 등록"
     first = client.post(f"{BASE}/{exhibition_id}/publish", headers=headers).json()
     assert first["status"] == "published"
     assert first["share_slug"] and first["published_at"]

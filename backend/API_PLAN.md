@@ -14,7 +14,7 @@
 | 1 | `signup`, `login` | ✅ |
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
 | 3 | `uploads`, `places`, `music` | ✅ |
-| 4 | `exhibitions` ✅, `artworks`, `blocks` | 🟡 |
+| 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
 | 5 | `follows`, `home`, `likes`, `guestbook` | ⬜ |
 | 6 | `search`, `recommendations` | ⬜ |
 
@@ -111,7 +111,7 @@
 | PATCH | `/exhibitions/{id}` | 👤 | 기본 정보: 제목, 부제목, 카테고리, 대표 이미지, 기간, 장소, 소개 (C2) |
 | PATCH | `/exhibitions/{id}/design` | 👤 | 테마, 레이아웃, 배경색, 강조색, 글꼴, 표지 스타일, 배경음악 (C3, C4) |
 | PATCH | `/exhibitions/{id}/settings` | 👤 | 공개 범위 4종, 방명록 허용, 좋아요 수 표시, 저장·공유 허용, 기간 종료 시 자동 비공개 (D6) |
-| GET | `/exhibitions/{id}/publish-check` | 👤 | 발행 전 확인. 기본 정보·전시관 꾸미기 ✅, 작품 등록은 `artworks`에서 추가 (D6) |
+| GET | `/exhibitions/{id}/publish-check` | 👤 | 발행 전 확인: 기본 정보, 전시관 꾸미기, 작품 1점 이상 + 작품 수 (D6) |
 | POST | `/exhibitions/{id}/publish` | 👤 | 필수 항목 검사 후 발행, 공유 링크 생성 (D7) |
 | DELETE | `/exhibitions/{id}` | 👤 | 전시회 삭제 (C5) |
 | GET | `/users/me/exhibitions?status=` | 🔑 | 내 전시회 목록과 전체·공개·임시저장 개수 (C1) |
@@ -132,11 +132,11 @@
 
 - 볼 권한이 없으면 403이 아니라 **404**로 응답합니다 (비공개 전시가 있다는 사실도 숨김).
 - 로그인하지 않아도 되는 조회 API에 만료된 토큰을 보내면 401입니다. 앱은 토큰을 재발급받은 뒤 다시 요청해야 합니다.
-- **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 레이아웃. 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
+- **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 레이아웃, 작품 1점 이상. 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
 - **코드 값:** 카테고리 `travel` 여행 · `daily` 일상 · `landscape` 풍경 · `portrait` 인물 · `film` 필름사진 · `music` 음악 · `art` 전시·예술 · `etc` 기타 / 테마 `modern_white` · `warm_beige` · `dark_gallery` · `classic_wood` / 레이아웃 `wall` · `grid` · `slide` / 글꼴 `serif` 명조 · `sans` 고딕 / 표지 `image_full` · `image_title` · `title_only` / 공개 범위 `public` · `followers` · `link` · `private`
 - 장소는 `GET /places/search` 결과 항목을 그대로 `place`에 보내면 됩니다.
 
-## artworks (화면 D1~D3, 10-4)
+## artworks ✅ (화면 D1~D3, D4-2, 10-4) — 좋아요는 `likes`에서 추가
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
@@ -150,6 +150,16 @@
 | POST | `/exhibitions/{id}/artworks/import` | 👤 | 다른 전시회 작품 가져오기 (복사) |
 
 **가져오기 방식: 복사로 결정 (2026-12-03).** 불러오면 작품이 새로 하나 만들어지고, 원본과 따로 수정·꾸미기·좋아요가 관리됩니다. 사진 파일은 같은 것을 써서 용량이 늘지 않습니다.
+
+- 작품 정보: 사진(필수), 제목(필수, 60자), 설명(1000자), 제작 연도, 기법·재료, 가로·세로(cm), 태그(최대 10개)
+- 태그: `#`과 앞뒤 공백은 빼고 저장, 영문은 소문자, 중복 제거, 입력 순서 유지. 띄어쓰기 불가
+- 꾸미기 코드 값: 액자 `none` · `black` · `wood` · `gold` / 매트 `none` · `narrow` · `normal` · `wide` / 캡션 `bottom` · `right` · `hidden` / 크기 `small` · `medium` · `large` / 스포트라이트 true·false
+- "초기화" 기본값: 액자 none, 매트 none, 캡션 bottom, 크기 medium, 스포트라이트 false
+- `position`: 전시 안 순서(1부터). 새 작품은 맨 뒤, 삭제하면 뒤 번호가 당겨짐. 순서 바꾸기는 `blocks`에서
+- 작품은 속한 전시회를 볼 수 있는 사람만 볼 수 있음 (공개 범위 그대로 따름)
+- 발행한 전시회의 마지막 작품은 지울 수 없음 (422 `LAST_ARTWORK`)
+- 전시회를 지우면 작품도 함께 지워짐. 다른 전시로 복사한 작품은 남음
+- 전시회당 작품 최대 100점
 
 ## blocks (화면 D4-1~3, D1 순서 관리, 10-1~3)
 
