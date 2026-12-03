@@ -24,6 +24,7 @@ class AppError(Exception):
         message: str,
         field: str | None = None,
         headers: dict[str, str] | None = None,
+        errors: list[FieldError] | None = None,
     ):
         super().__init__(message)
         self.status_code = status_code
@@ -31,7 +32,7 @@ class AppError(Exception):
         self.body = ErrorResponse(
             code=code,
             message=message,
-            errors=[FieldError(field=field, message=message)] if field else [],
+            errors=errors or ([FieldError(field=field, message=message)] if field else []),
         )
 
 

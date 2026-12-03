@@ -1,0 +1,166 @@
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Path, Query, Response, status
+from sqlalchemy.orm import Session
+
+from core.database import get_db
+from core.exceptions import ErrorResponse
+from exhibitions import service
+from exhibitions.schemas import (
+    BasicInfoRequest,
+    DesignRequest,
+    ExhibitionResponse,
+    MyExhibitionsResponse,
+    PublishCheckResponse,
+    SettingsRequest,
+)
+from login.dependencies import CurrentUser, OptionalUser
+
+router = APIRouter(tags=["전시회"])
+
+DbSession = Annotated[Session, Depends(get_db)]
+ExhibitionId = Annotated[int, Path(description="전시회 id")]
+
+UNAUTHORIZED = {401: {"model": ErrorResponse, "description": "인증 실패"}}
+NOT_FOUND = {404: {"model": ErrorResponse, "description": "없는 전시회이거나 볼 권한이 없음"}}
+INVALID = {422: {"model": ErrorResponse, "description": "입력값 오류"}}
+OWNER_ONLY = UNAUTHORIZED | NOT_FOUND | INVALID
+
+
+@router.post(
+    "/exhibitions",
+    response_model=ExhibitionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="새 전시회 (임시저장으로 생성)",
+    description="빈 전시회를 임시저장 상태로 만듭니다. 이후 기본 정보·꾸미기·공개 설정을 단계별로 저장합니다.",
+    responses=UNAUTHORIZED,
+)
+def create(user: CurrentUser, db: DbSession) -> ExhibitionResponse:
+    return service.to_response(service.create(db, user), user)
+
+
+@router.get(
+    "/users/me/exhibitions",
+    response_model=MyExhibitionsResponse,
+    summary="내 전시회 목록",
+    description="마이페이지(C1). 최근 수정한 순서. 상태별 개수(전체·공개·임시저장)를 함께 줍니다.",
+    responses=UNAUTHORIZED,
+)
+def list_mine(
+    user: CurrentUser,
+    db: DbSession,
+    status_filter: Annotated[
+        Literal["published", "draft"] | None,
+        Query(alias="status", description="비우면 전체"),
+    ] = None,
+) -> MyExhibitionsResponse:
+    return service.list_mine(db, user, status_filter)
+
+
+@router.get(
+    "/exhibitions/{exhibition_id}",
+    response_model=ExhibitionResponse,
+    summary="전시회 상세",
+    description=(
+        "로그인하지 않아도 볼 수 있습니다. 공개 범위에 따라 볼 수 없으면 404입니다. "
+        "작가 본인은 임시저장·비공개 전시도 볼 수 있습니다 (`is_owner: true`)."
+    ),
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
+def get(exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession) -> ExhibitionResponse:
+    return service.to_response(service.get_viewable(db, exhibition_id, viewer), viewer)
+
+
+@router.get(
+    "/e/{slug}",
+    response_model=ExhibitionResponse,
+    summary="공유 링크로 전시회 보기",
+    description="발행 후 받는 `share_slug`로 조회합니다. 링크 공개 전시는 이 주소로만 볼 수 있습니다.",
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
+def get_by_slug(
+    slug: Annotated[str, Path(max_length=20)], viewer: OptionalUser, db: DbSession
+) -> ExhibitionResponse:
+    return service.to_response(service.get_by_slug(db, slug, viewer), viewer)
+
+
+@router.patch(
+    "/exhibitions/{exhibition_id}",
+    response_model=ExhibitionResponse,
+    summary="기본 정보 저장 (C2)",
+    description=(
+        "보낸 항목만 바뀌고, null을 보내면 비웁니다. 임시저장 중에는 비어 있어도 됩니다. "
+        "장소(`place`)는 `GET /places/search` 결과 항목을 그대로 보내면 됩니다."
+    ),
+    responses=OWNER_ONLY,
+)
+def update_basic(
+    exhibition_id: ExhibitionId, data: BasicInfoRequest, user: CurrentUser, db: DbSession
+) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(service.update_basic(db, user, exhibition, data), user)
+
+
+@router.patch(
+    "/exhibitions/{exhibition_id}/design",
+    response_model=ExhibitionResponse,
+    summary="전시관 꾸미기 저장 (C3, C4)",
+    description="보낸 항목만 바뀝니다. 배경음악을 빼려면 `\"music_track_id\": null`을 보냅니다.",
+    responses=OWNER_ONLY,
+)
+def update_design(
+    exhibition_id: ExhibitionId, data: DesignRequest, user: CurrentUser, db: DbSession
+) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(service.update_design(db, exhibition, data), user)
+
+
+@router.patch(
+    "/exhibitions/{exhibition_id}/settings",
+    response_model=ExhibitionResponse,
+    summary="공개 설정 저장 (D6)",
+    description="보낸 항목만 바뀝니다.",
+    responses=OWNER_ONLY,
+)
+def update_settings(
+    exhibition_id: ExhibitionId, data: SettingsRequest, user: CurrentUser, db: DbSession
+) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(service.update_settings(db, exhibition, data), user)
+
+
+@router.get(
+    "/exhibitions/{exhibition_id}/publish-check",
+    response_model=PublishCheckResponse,
+    summary="발행 전 확인 (D6)",
+    description="항목별 완료 여부와 빠진 필드를 알려줍니다. 작품 등록 확인은 작품 기능과 함께 추가됩니다.",
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
+def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> PublishCheckResponse:
+    return service.publish_check(service.get_owned(db, exhibition_id, user))
+
+
+@router.post(
+    "/exhibitions/{exhibition_id}/publish",
+    response_model=ExhibitionResponse,
+    summary="전시회 발행 (D7)",
+    description=(
+        "필수 항목(제목, 카테고리, 대표 이미지, 테마, 레이아웃)을 확인하고 발행합니다. "
+        "빠진 항목이 있으면 422와 함께 `errors`에 모두 알려줍니다. 이미 발행한 전시는 그대로 돌려줍니다."
+    ),
+    responses=OWNER_ONLY,
+)
+def publish(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(service.publish(db, exhibition), user)
+
+
+@router.delete(
+    "/exhibitions/{exhibition_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="전시회 삭제 (C5)",
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
+def delete(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> None:
+    service.delete(db, service.get_owned(db, exhibition_id, user))

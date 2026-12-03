@@ -1,0 +1,311 @@
+import secrets
+from datetime import UTC, date, datetime, timedelta, timezone
+
+from fastapi import status
+from sqlalchemy.orm import Session
+
+from core.exceptions import AppError, FieldError
+from exhibitions import repository
+from exhibitions.models import Exhibition
+from exhibitions.schemas import (
+    BasicInfoRequest,
+    DesignRequest,
+    DesignResponse,
+    ExhibitionResponse,
+    ExhibitionSummary,
+    MyExhibitionsResponse,
+    OwnerResponse,
+    PlaceResponse,
+    PublishCheck,
+    PublishCheckResponse,
+    SettingsRequest,
+    SettingsResponse,
+    StatusCounts,
+)
+from follows.repository import is_following
+from music import repository as music_repository
+from music.schemas import TrackResponse
+from uploads.service import get_owned_image
+from users.models import User
+
+# 한국 서비스이므로 "전시 종료일이 지났는지"는 한국 날짜로 판단한다. (한국은 서머타임이 없다)
+KST = timezone(timedelta(hours=9))
+
+# 발행 전 확인 (D6). 필드 이름 → 안내 문구
+REQUIRED_BASIC = {
+    "title": "전시회 제목을 입력해 주세요.",
+    "category": "카테고리를 선택해 주세요.",
+    "cover_image_id": "대표 이미지를 선택해 주세요.",
+}
+REQUIRED_DESIGN = {
+    "theme": "테마를 선택해 주세요.",
+    "layout": "레이아웃을 선택해 주세요.",
+}
+
+
+def _today() -> date:
+    return datetime.now(KST).date()
+
+
+def _not_found() -> AppError:
+    # 남의 비공개 전시가 "있다"는 사실도 드러나지 않도록 권한이 없어도 404로 응답한다.
+    return AppError(status.HTTP_404_NOT_FOUND, "EXHIBITION_NOT_FOUND", "전시회를 찾을 수 없습니다.")
+
+
+def is_closed(exhibition: Exhibition) -> bool:
+    return bool(
+        exhibition.auto_close_after_end
+        and exhibition.end_date is not None
+        and exhibition.end_date < _today()
+    )
+
+
+def _can_view(db: Session, exhibition: Exhibition, viewer: User | None, via_link: bool) -> bool:
+    if viewer is not None and viewer.id == exhibition.owner_id:
+        return True
+    if exhibition.status != "published" or is_closed(exhibition):
+        return False
+    match exhibition.visibility:
+        case "public":
+            return True
+        case "link":
+            # id는 순서대로 매겨져 추측할 수 있으므로, 공유 링크(slug)로 들어온 경우만 허용한다.
+            return via_link
+        case "followers":
+            return viewer is not None and is_following(db, viewer.id, exhibition.owner_id)
+        case _:
+            return False
+
+
+def get_owned(db: Session, exhibition_id: int, user: User) -> Exhibition:
+    exhibition = repository.get(db, exhibition_id)
+    if exhibition is None or exhibition.owner_id != user.id:
+        raise _not_found()
+    return exhibition
+
+
+def get_viewable(db: Session, exhibition_id: int, viewer: User | None) -> Exhibition:
+    exhibition = repository.get(db, exhibition_id)
+    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=False):
+        raise _not_found()
+    return exhibition
+
+
+def get_by_slug(db: Session, slug: str, viewer: User | None) -> Exhibition:
+    exhibition = repository.get_by_slug(db, slug)
+    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=True):
+        raise _not_found()
+    return exhibition
+
+
+# ---------- 응답 만들기 ----------
+
+
+def to_response(exhibition: Exhibition, viewer: User | None) -> ExhibitionResponse:
+    e = exhibition
+    place = None
+    if e.place_name:
+        place = PlaceResponse(
+            id=e.place_kakao_id,
+            name=e.place_name,
+            road_address=e.place_road_address or "",
+            address=e.place_address or "",
+            lat=e.place_lat,
+            lng=e.place_lng,
+            map_url=e.place_map_url,
+        )
+    return ExhibitionResponse(
+        id=e.id,
+        status=e.status,
+        is_owner=viewer is not None and viewer.id == e.owner_id,
+        is_closed=is_closed(e),
+        title=e.title,
+        subtitle=e.subtitle,
+        category=e.category,
+        cover_image_id=e.cover_image_id,
+        cover_image_url=e.cover_image.url if e.cover_image else None,
+        start_date=e.start_date,
+        end_date=e.end_date,
+        place=place,
+        description=e.description,
+        design=DesignResponse(
+            theme=e.theme,
+            layout=e.layout,
+            background_color=e.background_color,
+            accent_color=e.accent_color,
+            font=e.font,
+            cover_style=e.cover_style,
+            music=TrackResponse.model_validate(e.music_track) if e.music_track else None,
+            music_autoplay=e.music_autoplay,
+        ),
+        settings=SettingsResponse(
+            visibility=e.visibility,
+            allow_guestbook=e.allow_guestbook,
+            show_like_count=e.show_like_count,
+            allow_save_share=e.allow_save_share,
+            auto_close_after_end=e.auto_close_after_end,
+        ),
+        share_slug=e.share_slug,
+        owner=OwnerResponse.model_validate(e.owner),
+        published_at=e.published_at,
+        created_at=e.created_at,
+        updated_at=e.updated_at,
+    )
+
+
+def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitionsResponse:
+    counts = repository.count_by_status(db, user.id)
+    published, draft = counts.get("published", 0), counts.get("draft", 0)
+    return MyExhibitionsResponse(
+        counts=StatusCounts(all=published + draft, published=published, draft=draft),
+        items=[
+            ExhibitionSummary(
+                id=e.id,
+                status=e.status,
+                visibility=e.visibility,
+                title=e.title,
+                cover_image_url=e.cover_image.url if e.cover_image else None,
+                start_date=e.start_date,
+                end_date=e.end_date,
+                updated_at=e.updated_at,
+            )
+            for e in repository.list_by_owner(db, user.id, status_filter)
+        ],
+    )
+
+
+# ---------- 발행 전 확인 ----------
+
+
+def _missing(exhibition: Exhibition, required: dict[str, str]) -> list[str]:
+    return [field for field in required if getattr(exhibition, field) is None]
+
+
+def publish_check(exhibition: Exhibition) -> PublishCheckResponse:
+    basic = _missing(exhibition, REQUIRED_BASIC)
+    design = _missing(exhibition, REQUIRED_DESIGN)
+    checks = [
+        PublishCheck(key="basic_info", label="기본 정보 입력", done=not basic, missing=basic),
+        PublishCheck(key="design", label="전시관 꾸미기", done=not design, missing=design),
+    ]
+    return PublishCheckResponse(ready=all(c.done for c in checks), checks=checks)
+
+
+def _ensure_publishable(exhibition: Exhibition) -> None:
+    missing = _missing(exhibition, REQUIRED_BASIC) + _missing(exhibition, REQUIRED_DESIGN)
+    if not missing:
+        return
+    messages = REQUIRED_BASIC | REQUIRED_DESIGN
+    raise AppError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "EXHIBITION_NOT_READY",
+        "발행하려면 필수 항목을 모두 입력해 주세요.",
+        errors=[FieldError(field=f, message=messages[f]) for f in missing],
+    )
+
+
+def _validate_dates(exhibition: Exhibition) -> None:
+    if exhibition.start_date and exhibition.end_date and exhibition.end_date < exhibition.start_date:
+        raise AppError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "INVALID_PERIOD",
+            "종료일은 시작일보다 빠를 수 없습니다.",
+            field="end_date",
+        )
+
+
+def _save(db: Session, exhibition: Exhibition) -> Exhibition:
+    """수정 내용을 검사하고 저장한다. 문제가 있으면 수정 전으로 되돌린다."""
+    try:
+        _validate_dates(exhibition)
+        # 이미 발행한 전시에서 필수 항목을 지우면 화면이 깨지므로 막는다.
+        if exhibition.status == "published":
+            _ensure_publishable(exhibition)
+    except AppError:
+        db.rollback()
+        raise
+    db.commit()
+    return exhibition
+
+
+# ---------- 생성·수정 ----------
+
+
+def create(db: Session, user: User) -> Exhibition:
+    exhibition = Exhibition(owner_id=user.id, status="draft")
+    db.add(exhibition)
+    db.commit()
+    return exhibition
+
+
+def update_basic(db: Session, user: User, exhibition: Exhibition, data: BasicInfoRequest) -> Exhibition:
+    fields = data.model_fields_set
+    for name in ("title", "subtitle", "category", "start_date", "end_date", "description"):
+        if name in fields:
+            setattr(exhibition, name, getattr(data, name) or None)
+    if "cover_image_id" in fields:
+        exhibition.cover_image = (
+            None
+            if data.cover_image_id is None
+            else get_owned_image(db, data.cover_image_id, user.id, "cover_image_id")
+        )
+    if "place" in fields:
+        place = data.place
+        exhibition.place_kakao_id = place.id if place else None
+        exhibition.place_name = place.name if place else None
+        exhibition.place_road_address = place.road_address if place else None
+        exhibition.place_address = place.address if place else None
+        exhibition.place_lat = place.lat if place else None
+        exhibition.place_lng = place.lng if place else None
+        exhibition.place_map_url = place.map_url if place else None
+    return _save(db, exhibition)
+
+
+def update_design(db: Session, exhibition: Exhibition, data: DesignRequest) -> Exhibition:
+    fields = data.model_fields_set
+    for name in ("theme", "layout", "background_color", "accent_color", "font", "cover_style", "music_autoplay"):
+        if name in fields:
+            setattr(exhibition, name, getattr(data, name))
+    if "music_track_id" in fields:
+        if data.music_track_id is None:
+            exhibition.music_track = None
+        else:
+            track = music_repository.get_active(db, data.music_track_id)
+            if track is None:
+                db.rollback()
+                raise AppError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "MUSIC_NOT_FOUND",
+                    "선택할 수 없는 배경음악입니다.",
+                    field="music_track_id",
+                )
+            exhibition.music_track = track
+    return _save(db, exhibition)
+
+
+def update_settings(db: Session, exhibition: Exhibition, data: SettingsRequest) -> Exhibition:
+    for name in data.model_fields_set:
+        setattr(exhibition, name, getattr(data, name))
+    return _save(db, exhibition)
+
+
+def _new_slug(db: Session) -> str:
+    while True:
+        slug = secrets.token_urlsafe(6)
+        if not repository.slug_exists(db, slug):
+            return slug
+
+
+def publish(db: Session, exhibition: Exhibition) -> Exhibition:
+    _ensure_publishable(exhibition)
+    if exhibition.status != "published":
+        exhibition.status = "published"
+        exhibition.published_at = datetime.now(UTC)
+        exhibition.share_slug = exhibition.share_slug or _new_slug(db)
+        db.commit()
+    return exhibition
+
+
+def delete(db: Session, exhibition: Exhibition) -> None:
+    db.delete(exhibition)
+    db.commit()
