@@ -2,10 +2,11 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from core.exceptions import AppError
+from follows import repository as follows
 from uploads.service import get_owned_image
 from users import repository
 from users.models import User
-from users.schemas import UpdateMeRequest
+from users.schemas import AuthorProfileResponse, MeResponse, UpdateMeRequest, UserResponse
 
 
 def get_profile(db: Session, user_id: int) -> User:
@@ -30,3 +31,25 @@ def update_me(db: Session, user: User, data: UpdateMeRequest) -> User:
         )
     db.commit()
     return user
+
+
+def to_me(db: Session, user: User) -> MeResponse:
+    return MeResponse(
+        **UserResponse.model_validate(user).model_dump(),
+        follower_count=follows.count_followers(db, user.id),
+        following_count=follows.count_following(db, user.id),
+    )
+
+
+def to_author_profile(db: Session, user: User, viewer: User | None) -> AuthorProfileResponse:
+    return AuthorProfileResponse(
+        id=user.id,
+        username=user.username,
+        nickname=user.nickname,
+        bio=user.bio,
+        profile_image_url=user.profile_image_url,
+        follower_count=follows.count_followers(db, user.id),
+        following_count=follows.count_following(db, user.id),
+        is_following=viewer is not None and follows.is_following(db, viewer.id, user.id),
+        is_me=viewer is not None and viewer.id == user.id,
+    )

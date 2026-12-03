@@ -15,7 +15,7 @@
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
-| 5 | `follows`, `home`, `likes`, `guestbook` | ⬜ |
+| 5 | `follows` ✅, `home`, `likes`, `guestbook` | 🟡 |
 | 6 | `search`, `recommendations` | ⬜ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
@@ -173,16 +173,23 @@
 - 작품 순서도 블록 순서로 정합니다 (D1 "순서 관리").
 - ❓ 글 서식(굵게, 기울임, 가운데 정렬, 링크)을 어떤 형식으로 저장할지 프론트엔드와 정해야 합니다.
 
-## follows (화면 9, 10-1, 13, C1, C8)
+## follows ✅ (화면 9, 10-1, 13, C1, C8)
 
 이웃은 한쪽이 추가하는 방식입니다 (팔로우와 같음).
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| PUT | `/users/{id}/follow` | 🔑 | 이웃 추가 |
-| DELETE | `/users/{id}/follow` | 🔑 | 이웃 취소 |
-| GET | `/users/{id}/following` | 🔑 | 내 이웃 목록 (C8, C1 미리보기) |
-| GET | `/users/{id}/followers` | 🔑 | 나를 추가한 이웃 목록 + 각 사람을 내가 이웃 추가했는지 (C8-2) |
+| PUT | `/users/{id}/follow` | 🔑 | 이웃 추가. 이미 이웃이어도 200. 나 자신은 422 `CANNOT_FOLLOW_SELF` |
+| DELETE | `/users/{id}/follow` | 🔑 | 이웃 취소. 이웃이 아니어도 200 |
+| GET | `/users/{id}/following?limit=&offset=` | 🔑 | 이 사람이 추가한 이웃 목록 (C8, C1 미리보기). 최근 추가한 순서 |
+| GET | `/users/{id}/followers?limit=&offset=` | 🔑 | 이 사람을 추가한 사람 목록 (C8-2) |
+
+- 추가·취소 응답: `{user_id, is_following, follower_count}`. 버튼 상태와 숫자를 바로 바꿀 수 있습니다.
+- 목록 응답: `{total, items}`. 각 항목에 `is_following`(내가 이 사람을 추가했는지, 맞이웃 표시용)과 `is_me`(버튼 숨김용)가 있습니다. `limit`은 1~100, 기본 20입니다.
+- 프로필에 이웃 수가 추가됐습니다.
+  - `GET /users/me`, `PATCH /users/me`: `follower_count`, `following_count`
+  - `GET /users/{id}`: 위 두 값 + `is_following`, `is_me`. 로그인하지 않아도 볼 수 있고, 그때 `is_following`은 false입니다.
+- 이웃으로 추가하면 그 작가의 "이웃 공개" 전시를 볼 수 있습니다.
 
 ## home (화면 4, 5)
 

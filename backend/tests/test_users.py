@@ -74,6 +74,10 @@ def test_public_profile_hides_private_fields(client):
         "nickname": "haneul",
         "bio": "소개",
         "profile_image_url": None,
+        "follower_count": 0,
+        "following_count": 0,
+        "is_following": False,
+        "is_me": False,
     }
 
 
