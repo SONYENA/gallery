@@ -56,6 +56,22 @@ class UserResponse(ProfileResponse):
     created_at: Annotated[datetime, AfterValidator(_ensure_utc)]
 
 
+class MeResponse(UserResponse):
+    """내 정보 + 이웃 수 (C1)."""
+
+    follower_count: int = Field(description="나를 이웃으로 추가한 사람 수")
+    following_count: int = Field(description="내가 이웃으로 추가한 사람 수")
+
+
+class AuthorProfileResponse(ProfileResponse):
+    """작가 프로필 + 이웃 수와 이웃 버튼 상태 (화면 9, 13)."""
+
+    follower_count: int = Field(description="이 사람을 이웃으로 추가한 사람 수")
+    following_count: int = Field(description="이 사람이 이웃으로 추가한 사람 수")
+    is_following: bool = Field(description="내가 이 사람을 이웃으로 추가했는지. 로그인 안 했으면 false")
+    is_me: bool = Field(description="내 프로필인지 (이웃 버튼 숨김용)")
+
+
 class UpdateMeRequest(BaseModel):
     """보낸 항목만 수정한다."""
 

@@ -7,6 +7,7 @@ from core.exceptions import register_exception_handlers
 from core.storage import get_storage
 from artworks.router import router as artworks_router
 from exhibitions.router import router as exhibitions_router
+from follows.router import router as follows_router
 from login.router import router as login_router
 from music.router import router as music_router
 from places.router import router as places_router
@@ -31,6 +32,7 @@ register_exception_handlers(app)
 app.include_router(signup_router, prefix="/api/v1")
 app.include_router(login_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
+app.include_router(follows_router, prefix="/api/v1")
 app.include_router(uploads_router, prefix="/api/v1")
 app.include_router(places_router, prefix="/api/v1")
 app.include_router(music_router, prefix="/api/v1")
