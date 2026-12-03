@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from core.config import get_settings
 from core.exceptions import register_exception_handlers
 from core.storage import get_storage
+from exhibitions.router import router as exhibitions_router
 from login.router import router as login_router
 from music.router import router as music_router
 from places.router import router as places_router
@@ -32,6 +33,7 @@ app.include_router(users_router, prefix="/api/v1")
 app.include_router(uploads_router, prefix="/api/v1")
 app.include_router(places_router, prefix="/api/v1")
 app.include_router(music_router, prefix="/api/v1")
+app.include_router(exhibitions_router, prefix="/api/v1")
 
 # 업로드한 이미지 제공 (로컬 저장소를 쓸 때)
 app.mount("/media", StaticFiles(directory=get_storage().root), name="media")

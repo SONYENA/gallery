@@ -14,7 +14,7 @@
 | 1 | `signup`, `login` | ✅ |
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
 | 3 | `uploads`, `places`, `music` | ✅ |
-| 4 | `exhibitions`, `artworks`, `blocks` | ⬜ (`artworks` 불러오기 ❓) |
+| 4 | `exhibitions` ✅, `artworks`, `blocks` | 🟡 |
 | 5 | `follows`, `home`, `likes`, `guestbook` | ⬜ |
 | 6 | `search`, `recommendations` | ⬜ |
 
@@ -103,7 +103,7 @@
 3. `python -m music.sync`: 음원을 받아 DB에 반영. 목록에서 뺀 곡은 "사용 안 함"
 - 배포 서버에서도 `python -m music.sync`를 한 번 실행해야 합니다 (음원 파일은 Git에 올리지 않음).
 
-## exhibitions (화면 C1~C7, C5, D5~D7, 9, 10, 11)
+## exhibitions ✅ (화면 C1~C7, C5, D5~D7, 9, 10, 11) — 조회수만 남음
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
@@ -111,13 +111,13 @@
 | PATCH | `/exhibitions/{id}` | 👤 | 기본 정보: 제목, 부제목, 카테고리, 대표 이미지, 기간, 장소, 소개 (C2) |
 | PATCH | `/exhibitions/{id}/design` | 👤 | 테마, 레이아웃, 배경색, 강조색, 글꼴, 표지 스타일, 배경음악 (C3, C4) |
 | PATCH | `/exhibitions/{id}/settings` | 👤 | 공개 범위 4종, 방명록 허용, 좋아요 수 표시, 저장·공유 허용, 기간 종료 시 자동 비공개 (D6) |
-| GET | `/exhibitions/{id}/publish-check` | 👤 | 발행 전 확인 3가지의 완료 여부 (D6) |
+| GET | `/exhibitions/{id}/publish-check` | 👤 | 발행 전 확인. 기본 정보·전시관 꾸미기 ✅, 작품 등록은 `artworks`에서 추가 (D6) |
 | POST | `/exhibitions/{id}/publish` | 👤 | 필수 항목 검사 후 발행, 공유 링크 생성 (D7) |
 | DELETE | `/exhibitions/{id}` | 👤 | 전시회 삭제 (C5) |
 | GET | `/users/me/exhibitions?status=` | 🔑 | 내 전시회 목록과 전체·공개·임시저장 개수 (C1) |
-| GET | `/exhibitions/{id}` | 🌐 | 상세. 공개 범위를 검사하고, 작가 본인이면 관리 정보(좋아요, 방명록, 조회수)를 포함 (9, C5) |
+| GET | `/exhibitions/{id}` | 🌐 | 상세. 공개 범위를 검사. 좋아요·방명록·조회수는 해당 앱에서 추가 (9, C5) |
 | GET | `/e/{slug}` | 🌐 | 공유 링크로 조회 (D7) |
-| POST | `/exhibitions/{id}/views` | 🌐 | 조회수 +1. 같은 사람이 짧은 시간에 다시 보면 세지 않음 |
+| POST | `/exhibitions/{id}/views` | 🌐 | 조회수 +1. 같은 사람이 짧은 시간에 다시 보면 세지 않음 ⬜ (`likes`와 함께) |
 
 **공개 범위:** 전체 공개, 이웃 공개, 링크 공개, 나만 보기
 
@@ -128,7 +128,13 @@
 | 링크 공개 | 안 나옴 | 링크를 아는 사람 |
 | 나만 보기 | 안 나옴 | 작가 본인 |
 
-작가 본인은 항상 볼 수 있습니다. "기간 종료 시 자동 비공개"는 예약 작업을 따로 두지 않고, 조회할 때 종료일을 확인해서 처리합니다.
+작가 본인은 항상 볼 수 있습니다. "기간 종료 시 자동 비공개"는 예약 작업을 따로 두지 않고, 조회할 때 종료일(한국 날짜)을 확인해서 처리합니다.
+
+- 볼 권한이 없으면 403이 아니라 **404**로 응답합니다 (비공개 전시가 있다는 사실도 숨김).
+- 로그인하지 않아도 되는 조회 API에 만료된 토큰을 보내면 401입니다. 앱은 토큰을 재발급받은 뒤 다시 요청해야 합니다.
+- **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 레이아웃. 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
+- **코드 값:** 카테고리 `travel` 여행 · `daily` 일상 · `landscape` 풍경 · `portrait` 인물 · `film` 필름사진 · `music` 음악 · `art` 전시·예술 · `etc` 기타 / 테마 `modern_white` · `warm_beige` · `dark_gallery` · `classic_wood` / 레이아웃 `wall` · `grid` · `slide` / 글꼴 `serif` 명조 · `sans` 고딕 / 표지 `image_full` · `image_title` · `title_only` / 공개 범위 `public` · `followers` · `link` · `private`
+- 장소는 `GET /places/search` 결과 항목을 그대로 `place`에 보내면 됩니다.
 
 ## artworks (화면 D1~D3, 10-4)
 
@@ -141,9 +147,9 @@
 | PATCH | `/artworks/{id}/style` | 👤 | 액자, 매트 여백, 캡션 위치, 작품 크기, 스포트라이트 (D3) |
 | DELETE | `/artworks/{id}` | 👤 | 작품 삭제 |
 | GET | `/users/me/artworks` | 🔑 | 다른 전시회 작품 목록 (D4-2 "내 작품 불러오기") |
-| POST | `/exhibitions/{id}/artworks/import` | 👤 | 다른 전시회 작품 가져오기 ❓ |
+| POST | `/exhibitions/{id}/artworks/import` | 👤 | 다른 전시회 작품 가져오기 (복사) |
 
-❓ **가져오기 방식:** 복사하면 원본을 고쳐도 가져온 작품은 바뀌지 않습니다. 공유하면 함께 바뀌지만, 좋아요와 꾸미기 설정을 전시회별로 따로 저장할 구조가 필요합니다. 정보 구조도(전시회 1:N 작품)에 맞추면 **복사**가 자연스럽습니다.
+**가져오기 방식: 복사로 결정 (2026-12-03).** 불러오면 작품이 새로 하나 만들어지고, 원본과 따로 수정·꾸미기·좋아요가 관리됩니다. 사진 파일은 같은 것을 써서 용량이 늘지 않습니다.
 
 ## blocks (화면 D4-1~3, D1 순서 관리, 10-1~3)
 
@@ -217,7 +223,6 @@
 
 | 항목 | 영향 받는 앱 |
 |---|---|
-| 작품 불러오기: 복사 / 공유 | `artworks` (DB 구조) |
 | 글 블록 서식 저장 형식 | `blocks` |
 | 이번 주 추천 전시, 추천 검색어: 운영자가 고름 / 자동 | `home`, `search` |
 | AI 추천에 쓸 서비스 | `recommendations` |
