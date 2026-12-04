@@ -9,6 +9,8 @@ from artworks import repository as artworks
 from exhibitions import repository
 from exhibitions.models import Exhibition
 from exhibitions.schemas import (
+    AuthorExhibitionItem,
+    AuthorExhibitionsResponse,
     BasicInfoRequest,
     DesignRequest,
     DesignResponse,
@@ -187,11 +189,56 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
     )
 
 
+def _author_scope(db: Session, owner_id: int, viewer: User | None) -> tuple[list[str] | None, date | None]:
+    """작가 프로필에서 보는 사람에게 보여줄 전시의 범위 (_can_view와 같은 규칙).
+
+    링크 공개는 공유 링크를 받은 사람만 보게 하려는 것이므로 목록에 넣지 않는다.
+    """
+    if viewer is not None and viewer.id == owner_id:
+        return None, None
+    visibilities = ["public"]
+    if viewer is not None and is_following(db, viewer.id, owner_id):
+        visibilities.append("followers")
+    return visibilities, _today()
+
+
+def count_by_author(db: Session, owner_id: int, viewer: User | None) -> int:
+    visibilities, open_on = _author_scope(db, owner_id, viewer)
+    return repository.count_published_by_owner(db, owner_id, visibilities, open_on)
+
+
+def list_by_author(
+    db: Session, owner_id: int, viewer: User | None, exclude_id: int | None, limit: int, offset: int
+) -> AuthorExhibitionsResponse:
+    visibilities, open_on = _author_scope(db, owner_id, viewer)
+    total, exhibitions = repository.list_published_by_owner(
+        db, owner_id, visibilities, open_on, exclude_id, limit, offset
+    )
+    like_counts = likes.exhibition_like_counts(db, [e.id for e in exhibitions])
+    return AuthorExhibitionsResponse(
+        total=total,
+        items=[
+            AuthorExhibitionItem(
+                id=e.id,
+                title=e.title,
+                category=e.category,
+                cover_image_url=e.cover_image.url if e.cover_image else None,
+                start_date=e.start_date,
+                end_date=e.end_date,
+                like_count=visible_like_count(e, viewer, like_counts.get(e.id, 0)),
+                published_at=e.published_at,
+            )
+            for e in exhibitions
+        ],
+    )
+
+
 def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitionsResponse:
     counts = repository.count_by_status(db, user.id)
     published, draft = counts.get("published", 0), counts.get("draft", 0)
     exhibitions = repository.list_by_owner(db, user.id, status_filter)
     like_counts = likes.exhibition_like_counts(db, [e.id for e in exhibitions])
+    artwork_counts = artworks.counts_by_exhibitions(db, [e.id for e in exhibitions])
     return MyExhibitionsResponse(
         counts=StatusCounts(all=published + draft, published=published, draft=draft),
         items=[
@@ -203,6 +250,7 @@ def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitio
                 cover_image_url=e.cover_image.url if e.cover_image else None,
                 start_date=e.start_date,
                 end_date=e.end_date,
+                artwork_count=artwork_counts.get(e.id, 0),
                 view_count=e.view_count,
                 like_count=like_counts.get(e.id, 0),
                 updated_at=e.updated_at,

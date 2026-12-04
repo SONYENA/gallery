@@ -76,6 +76,7 @@ def test_public_profile_hides_private_fields(client):
         "profile_image_url": None,
         "follower_count": 0,
         "following_count": 0,
+        "exhibition_count": 0,
         "is_following": False,
         "is_me": False,
     }

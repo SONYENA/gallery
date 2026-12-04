@@ -256,9 +256,28 @@ class ExhibitionSummary(BaseModel):
     cover_image_url: str | None
     start_date: date | None
     end_date: date | None
+    artwork_count: int = Field(description="작품 수 (\"작품 12점\")")
     view_count: int
     like_count: int
     updated_at: UtcDateTime
+
+
+class AuthorExhibitionItem(BaseModel):
+    """작가 프로필(13)과 '작가의 다른 전시회'(10-3) 카드."""
+
+    id: int
+    title: str | None
+    category: Category | None
+    cover_image_url: str | None
+    start_date: date | None
+    end_date: date | None
+    like_count: int | None = Field(description="'좋아요 수 표시'가 꺼져 있으면 작가 본인이 아니면 null")
+    published_at: UtcDateTime | None
+
+
+class AuthorExhibitionsResponse(BaseModel):
+    total: int
+    items: list[AuthorExhibitionItem]
 
 
 class StatusCounts(BaseModel):

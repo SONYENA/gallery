@@ -1,7 +1,10 @@
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from artworks import repository as artworks
 from core.exceptions import AppError
+from exhibitions import repository as exhibition_repository
+from exhibitions import service as exhibitions
 from follows import repository as follows
 from uploads.service import get_owned_image
 from users import repository
@@ -38,6 +41,8 @@ def to_me(db: Session, user: User) -> MeResponse:
         **UserResponse.model_validate(user).model_dump(),
         follower_count=follows.count_followers(db, user.id),
         following_count=follows.count_following(db, user.id),
+        exhibition_count=exhibition_repository.count_by_owner(db, user.id),
+        artwork_count=artworks.count_owned(db, user.id),
     )
 
 
@@ -50,6 +55,7 @@ def to_author_profile(db: Session, user: User, viewer: User | None) -> AuthorPro
         profile_image_url=user.profile_image_url,
         follower_count=follows.count_followers(db, user.id),
         following_count=follows.count_following(db, user.id),
+        exhibition_count=exhibitions.count_by_author(db, user.id, viewer),
         is_following=viewer is not None and follows.is_following(db, viewer.id, user.id),
         is_me=viewer is not None and viewer.id == user.id,
     )

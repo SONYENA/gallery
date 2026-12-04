@@ -23,6 +23,26 @@ def count_by_exhibition(db: Session, exhibition_id: int) -> int:
     return db.scalar(select(func.count()).where(Artwork.exhibition_id == exhibition_id))
 
 
+def counts_by_exhibitions(db: Session, exhibition_ids: list[int]) -> dict[int, int]:
+    if not exhibition_ids:
+        return {}
+    rows = db.execute(
+        select(Artwork.exhibition_id, func.count())
+        .where(Artwork.exhibition_id.in_(exhibition_ids))
+        .group_by(Artwork.exhibition_id)
+    )
+    return {exhibition_id: count for exhibition_id, count in rows}
+
+
+def count_owned(db: Session, owner_id: int) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Artwork)
+        .join(Exhibition, Artwork.exhibition_id == Exhibition.id)
+        .where(Exhibition.owner_id == owner_id)
+    )
+
+
 def next_position(db: Session, exhibition_id: int) -> int:
     current = db.scalar(
         select(func.max(Artwork.position)).where(Artwork.exhibition_id == exhibition_id)
