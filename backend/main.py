@@ -11,6 +11,7 @@ from blocks.router import router as blocks_router
 from comments.router import router as comments_router
 from follows.router import router as follows_router
 from guestbook.router import router as guestbook_router
+from home.router import router as home_router
 from likes.router import router as likes_router
 from login.router import router as login_router
 from music.router import router as music_router
@@ -36,6 +37,7 @@ register_exception_handlers(app)
 app.include_router(signup_router, prefix="/api/v1")
 app.include_router(login_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
+app.include_router(home_router, prefix="/api/v1")
 app.include_router(follows_router, prefix="/api/v1")
 app.include_router(uploads_router, prefix="/api/v1")
 app.include_router(places_router, prefix="/api/v1")
