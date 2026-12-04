@@ -7,6 +7,8 @@ os.environ["DB_USER"] = "test"
 os.environ["DB_PASSWORD"] = "test"
 # 업로드 파일은 테스트용 임시 폴더에 저장한다.
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="gallery-test-media-")
+# 백그라운드 작업은 테스트에서 직접 호출한다.
+os.environ["RUN_BACKGROUND_JOBS"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient

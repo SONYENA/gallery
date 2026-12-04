@@ -70,3 +70,7 @@ def list_followers(
         .offset(offset)
     )
     return [(user, created_at) for user, created_at in db.execute(query)]
+
+
+def follower_ids(db: Session, user_id: int) -> set[int]:
+    return set(db.scalars(select(Follow.follower_id).where(Follow.followee_id == user_id)))

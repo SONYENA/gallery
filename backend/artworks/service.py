@@ -232,7 +232,7 @@ def update_style(db: Session, artwork: Artwork, exhibition: Exhibition, data: Ar
 
 def delete(db: Session, artwork: Artwork, exhibition: Exhibition) -> None:
     # 발행한 전시는 작품이 1점 이상 있어야 한다.
-    if exhibition.status == "published" and repository.count_by_exhibition(db, exhibition.id) <= 1:
+    if exhibition.status in ("published", "scheduled") and repository.count_by_exhibition(db, exhibition.id) <= 1:
         raise AppError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "LAST_ARTWORK",

@@ -68,6 +68,14 @@ class Exhibition(Base):
 
     # 발행 (D7). 공유 링크는 처음 발행할 때 만든다.
     share_slug: Mapped[str | None] = mapped_column(String(20), unique=True)
+
+    # 오픈 예약 (E3, E4). status가 scheduled일 때 opens_at에 자동으로 발행된다.
+    opens_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)
+    notify_followers_on_open: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    show_poster_before_open: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    show_live_viewers: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    # "오픈 D-1" 알림을 보낸 시각 (한 번만 보내려고)
+    open_reminder_sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # 조회수. 같은 사람이 30분 안에 다시 보면 세지 않는다 (likes.service.record_view).
     view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     published_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -77,3 +85,15 @@ class Exhibition(Base):
     owner: Mapped[User] = relationship(lazy="joined")
     cover_image: Mapped[Image | None] = relationship(lazy="joined")
     music_track: Mapped[MusicTrack | None] = relationship(lazy="joined")
+
+
+class OpenAlert(Base):
+    """오픈 예정 전시의 "오픈 알림 받기" (E3)."""
+
+    __tablename__ = "exhibition_open_alerts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    exhibition_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitions.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now)

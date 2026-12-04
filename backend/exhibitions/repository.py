@@ -1,9 +1,11 @@
 from datetime import date
 
-from sqlalchemy import Select, false, func, or_, select
+from datetime import datetime
+
+from sqlalchemy import Select, delete, false, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from exhibitions.models import Exhibition
+from exhibitions.models import Exhibition, OpenAlert
 
 
 def get(db: Session, exhibition_id: int) -> Exhibition | None:
@@ -84,3 +86,71 @@ def count_published_by_owner(
 ) -> int:
     query = _published_by_owner(owner_id, visibilities, open_on, None)
     return db.scalar(select(func.count()).select_from(query.subquery()))
+
+
+# ---------- 오픈 예약 ----------
+
+
+def due_reminders(db: Session, now: datetime, until: datetime) -> list[int]:
+    return list(
+        db.scalars(
+            select(Exhibition.id).where(
+                Exhibition.status == "scheduled",
+                Exhibition.open_reminder_sent_at.is_(None),
+                Exhibition.opens_at > now,
+                Exhibition.opens_at <= until,
+            )
+        )
+    )
+
+
+def due_openings(db: Session, now: datetime) -> list[int]:
+    return list(
+        db.scalars(select(Exhibition.id).where(Exhibition.status == "scheduled", Exhibition.opens_at <= now))
+    )
+
+
+def claim_reminder(db: Session, exhibition_id: int, now: datetime) -> bool:
+    """D-1 알림을 보낼 차례를 차지한다. 서버가 여러 개여도 한 번만 True."""
+    result = db.execute(
+        update(Exhibition)
+        .where(
+            Exhibition.id == exhibition_id,
+            Exhibition.status == "scheduled",
+            Exhibition.open_reminder_sent_at.is_(None),
+        )
+        .values(open_reminder_sent_at=now, updated_at=Exhibition.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
+def claim_opening(db: Session, exhibition_id: int, now: datetime) -> bool:
+    """예약 전시를 발행 상태로 바꾼다. 서버가 여러 개여도 한 번만 True."""
+    result = db.execute(
+        update(Exhibition)
+        .where(Exhibition.id == exhibition_id, Exhibition.status == "scheduled")
+        .values(status="published", published_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
+def alert_user_ids(db: Session, exhibition_id: int) -> set[int]:
+    return set(db.scalars(select(OpenAlert.user_id).where(OpenAlert.exhibition_id == exhibition_id)))
+
+
+def count_alerts(db: Session, exhibition_id: int) -> int:
+    return db.scalar(select(func.count()).where(OpenAlert.exhibition_id == exhibition_id))
+
+
+def has_alert(db: Session, user_id: int, exhibition_id: int) -> bool:
+    return db.get(OpenAlert, (user_id, exhibition_id)) is not None
+
+
+def add_alert(db: Session, user_id: int, exhibition_id: int) -> None:
+    db.add(OpenAlert(user_id=user_id, exhibition_id=exhibition_id))
+
+
+def remove_alert(db: Session, user_id: int, exhibition_id: int) -> None:
+    db.execute(delete(OpenAlert).where(OpenAlert.user_id == user_id, OpenAlert.exhibition_id == exhibition_id))

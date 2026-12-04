@@ -165,6 +165,7 @@ class SettingsRequest(BaseModel):
     allow_artwork_comments: bool | None = None
     allow_save_share: bool | None = None
     auto_close_after_end: bool | None = None
+    show_live_viewers: bool | None = Field(default=None, description="실시간 관람자 수 표시 (10-1, E4)")
 
     @field_validator("*", mode="before")
     @classmethod
@@ -214,6 +215,7 @@ class SettingsResponse(BaseModel):
     allow_artwork_comments: bool
     allow_save_share: bool
     auto_close_after_end: bool
+    show_live_viewers: bool
 
 
 class StatsResponse(BaseModel):
@@ -223,6 +225,16 @@ class StatsResponse(BaseModel):
     )
     is_liked: bool = Field(description="내가 좋아요를 눌렀는지. 로그인 안 했으면 false")
     guestbook_count: int = Field(description="방명록 글 수. '방명록 허용'이 꺼져 있으면 작가 본인이 아니면 0")
+
+
+class OpeningResponse(BaseModel):
+    """오픈 예정 전시 (E3). status가 scheduled일 때만 있다."""
+
+    opens_at: UtcDateTime = Field(description="오픈 일시. D-day는 프론트에서 한국 시간으로 계산")
+    notify_followers: bool = Field(description="오픈 시각에 이웃에게 알림")
+    show_poster_before_open: bool = Field(description="오픈 전에 포스터와 D-day를 보여줄지")
+    waiting_count: int = Field(description="오픈 알림을 받기로 한 사람 수 (\"214명이 오픈을 기다리고 있어요\")")
+    is_waiting: bool = Field(description="내가 오픈 알림을 받기로 했는지")
 
 
 class ExhibitionResponse(BaseModel):
@@ -242,6 +254,8 @@ class ExhibitionResponse(BaseModel):
     design: DesignResponse
     settings: SettingsResponse
     stats: StatsResponse
+    artwork_count: int = Field(description="작품 수 (E3 \"작품 12점\")")
+    opening: OpeningResponse | None = Field(description="오픈 예약 정보. 오픈 예정(scheduled)일 때만 있음")
     share_slug: str | None = Field(description="공유 링크용. 발행 후 생김 (예: /e/{share_slug})")
     owner: OwnerResponse
     published_at: UtcDateTime | None
@@ -287,6 +301,7 @@ class StatusCounts(BaseModel):
     all: int
     published: int
     draft: int
+    scheduled: int = Field(description="오픈 예정")
 
 
 class MyExhibitionsResponse(BaseModel):
@@ -305,3 +320,30 @@ class PublishCheckResponse(BaseModel):
     ready: bool
     artwork_count: int = Field(description="등록한 작품 수 (\"작품 12점 등록 완료\")")
     checks: list[PublishCheck]
+
+
+class ScheduleRequest(BaseModel):
+    """오픈 예약 (E4)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "opens_at": "2026-12-20T18:00:00+09:00",
+                "notify_followers": True,
+                "show_poster_before_open": True,
+                "show_live_viewers": True,
+            }
+        }
+    )
+
+    opens_at: datetime = Field(
+        description="오픈 일시. 시간대가 없으면 한국 시간으로 봅니다. 지금부터 1분 뒤 ~ 1년 안"
+    )
+    notify_followers: bool = Field(default=True, description="오픈 시각에 이웃에게 알림")
+    show_poster_before_open: bool = Field(default=True, description="오픈 전에 포스터와 D-day 공개")
+    show_live_viewers: bool = Field(default=True, description="오픈 당일 '지금 N명 관람 중' 표시")
+
+
+class OpenAlertResponse(BaseModel):
+    is_waiting: bool = Field(description="내가 오픈 알림을 받기로 했는지")
+    waiting_count: int = Field(description="오픈을 기다리는 사람 수")

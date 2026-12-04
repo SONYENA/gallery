@@ -12,6 +12,7 @@ from exhibitions import service as exhibitions
 from exhibitions.models import Exhibition
 from likes import repository
 from likes.schemas import LikeResponse
+from notifications import service as notifications
 from users.models import User
 
 # 같은 사람이 이 시간 안에 다시 보면 조회수를 올리지 않는다.
@@ -27,12 +28,15 @@ def _ensure_published(exhibition: Exhibition) -> None:
         )
 
 
-def _commit_ignoring_duplicate(db: Session) -> None:
+def _commit_ignoring_duplicate(db: Session) -> bool:
+    """새로 저장했으면 True."""
     try:
         db.commit()
     except IntegrityError:
         # 같은 요청이 동시에 들어와 이미 저장된 경우. 결과는 같으므로 성공으로 본다.
         db.rollback()
+        return False
+    return True
 
 
 # ---------- 전시회 ----------
@@ -53,7 +57,8 @@ def like_exhibition(
     _ensure_published(exhibition)
     if not repository.exhibition_liked(db, user.id, exhibition.id):
         repository.add_exhibition_like(db, user.id, exhibition.id)
-        _commit_ignoring_duplicate(db)
+        if _commit_ignoring_duplicate(db):
+            notifications.on_exhibition_like(db, user, exhibition)
     return _exhibition_result(db, user, exhibition)
 
 
@@ -85,7 +90,8 @@ def like_artwork(
     _ensure_published(exhibition)
     if not repository.artwork_liked(db, user.id, artwork.id):
         repository.add_artwork_like(db, user.id, artwork.id)
-        _commit_ignoring_duplicate(db)
+        if _commit_ignoring_duplicate(db):
+            notifications.on_artwork_like(db, user, artwork, exhibition)
     return _artwork_result(db, user, artwork_id, exhibition)
 
 
