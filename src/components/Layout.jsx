@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react'
+import { Outlet, NavLink, useLocation } from 'react-router-dom'
+import Icon from './Icon'
+import { getUnreadCount, tokens } from '../api'
+
+const TABS = [
+  { to: '/home', icon: 'home' },
+  { to: '/search', icon: 'search' },
+  { to: '/exhibitions/new', icon: 'plus' },
+  { to: '/alerts', icon: 'bell' },
+  { to: '/', icon: 'user', end: true },
+]
+
+function Layout() {
+  const [unread, setUnread] = useState(0)
+  const { pathname } = useLocation()
+
+  // 안 읽은 알림이 있으면 종 아이콘에 빨간 점 (화면을 옮길 때와 30초마다 확인)
+  useEffect(() => {
+    if (!tokens.access) return undefined
+    const load = () => getUnreadCount().then((r) => setUnread(r.unread_count)).catch(() => {})
+    load()
+    const t = setInterval(load, 30000)
+    return () => clearInterval(t)
+  }, [pathname])
+
+  return (
+    <div className="app">
+      <Outlet />
+      <nav className="tabbar">
+        {TABS.map((t) => (
+          <NavLink key={t.to} to={t.to} end={t.end} state={t.icon === 'plus' ? { fresh: true } : undefined}>
+            <Icon name={t.icon} />
+            {t.icon === 'bell' && unread > 0 && <i className="tab-dot" />}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+export default Layout
