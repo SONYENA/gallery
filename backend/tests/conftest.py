@@ -9,6 +9,9 @@ os.environ["DB_PASSWORD"] = "test"
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="gallery-test-media-")
 # 백그라운드 작업은 테스트에서 직접 호출한다.
 os.environ["RUN_BACKGROUND_JOBS"] = "false"
+# .env에 진짜 Gemini 키가 있어도 테스트에서는 절대 부르지 않는다 (사용량). 필요한 테스트가 가짜로 채운다.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI_MODEL"] = ""
 
 import pytest
 from fastapi.testclient import TestClient
