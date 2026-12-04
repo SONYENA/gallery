@@ -21,6 +21,7 @@ from core.exceptions import AppError
 from exhibitions import service as exhibitions
 from exhibitions import repository as exhibition_repository
 from exhibitions.models import Exhibition
+from blocks import repository as blocks
 from comments import repository as comments
 from likes import repository as likes
 from uploads.service import get_owned_image
@@ -162,6 +163,7 @@ def create(db: Session, user: User, exhibition: Exhibition, data: ArtworkCreateR
     db.add(artwork)
     db.flush()
     repository.set_tags(db, artwork, data.tags)
+    blocks.append_artwork(db, exhibition.id, artwork.id)
     _touch(exhibition)
     db.commit()
     return artwork
@@ -238,6 +240,7 @@ def import_copies(
         db.add(copy)
         db.flush()
         repository.set_tags(db, copy, [tag.name for tag in source.tags])
+        blocks.append_artwork(db, exhibition.id, copy.id)
         copies.append(copy)
     _touch(exhibition)
     db.commit()
