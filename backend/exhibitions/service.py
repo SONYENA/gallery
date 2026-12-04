@@ -144,6 +144,13 @@ def guestbook_count(db: Session, exhibition: Exhibition, viewer: User | None) ->
     return 0
 
 
+def live_viewer_count(db: Session, exhibition: Exhibition, viewer: User | None) -> int | None:
+    """지금 관람 중인 사람 수 (likes.service.visible_live_count와 같은 규칙)."""
+    if not (exhibition.show_live_viewers or (viewer is not None and viewer.id == exhibition.owner_id)):
+        return None
+    return likes.count_present(db, exhibition.id, datetime.now(UTC) - timedelta(minutes=1))
+
+
 def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> ExhibitionResponse:
     e = exhibition
     like_count = likes.exhibition_like_counts(db, [e.id]).get(e.id, 0)
@@ -196,6 +203,7 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
             like_count=visible_like_count(e, viewer, like_count),
             is_liked=viewer is not None and likes.exhibition_liked(db, viewer.id, e.id),
             guestbook_count=guestbook_count(db, e, viewer),
+            live_viewer_count=live_viewer_count(db, e, viewer),
         ),
         artwork_count=artworks.count_by_exhibition(db, e.id),
         opening=OpeningResponse(

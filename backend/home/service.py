@@ -23,13 +23,13 @@ POPULAR_WINDOW = timedelta(days=7)
 HOME_POPULAR_SIZE = 10
 
 
-def _range() -> tuple[date, datetime]:
+def popular_range() -> tuple[date, datetime]:
     """(오늘 한국 날짜, 인기 집계 시작 시각)"""
     now = datetime.now(UTC)
     return now.astimezone(exhibitions.KST).date(), now - POPULAR_WINDOW
 
 
-def _cards(db: Session, items: list[Exhibition], viewer: User | None) -> list[ExhibitionCard]:
+def cards(db: Session, items: list[Exhibition], viewer: User | None) -> list[ExhibitionCard]:
     counts = likes.exhibition_like_counts(db, [e.id for e in items])
     return [
         ExhibitionCard(
@@ -49,10 +49,10 @@ def _cards(db: Session, items: list[Exhibition], viewer: User | None) -> list[Ex
 
 
 def home(db: Session, viewer: User | None) -> HomeResponse:
-    today, since = _range()
+    today, since = popular_range()
     _, top = repository.list_public(db, today, since, None, "popular", HOME_POPULAR_SIZE + 1, 0)
-    cards = _cards(db, top, viewer)
-    return HomeResponse(featured=cards[0] if cards else None, popular=cards[1:])
+    items = cards(db, top, viewer)
+    return HomeResponse(featured=items[0] if items else None, popular=items[1:])
 
 
 def list_public(
@@ -63,13 +63,13 @@ def list_public(
     limit: int,
     offset: int,
 ) -> ExhibitionListResponse:
-    today, since = _range()
+    today, since = popular_range()
     total, items = repository.list_public(db, today, since, category, sort, limit, offset)
-    return ExhibitionListResponse(total=total, items=_cards(db, items, viewer))
+    return ExhibitionListResponse(total=total, items=cards(db, items, viewer))
 
 
 def categories(db: Session) -> CategoriesResponse:
-    today, since = _range()
+    today, since = popular_range()
     items = []
     for code, label in CATEGORIES.items():
         total, top = repository.list_public(db, today, since, code, "popular", 1, 0)

@@ -4,7 +4,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from exhibitions.models import Exhibition
-from likes.models import ArtworkLike, ExhibitionLike, ExhibitionView
+from likes.models import ArtworkLike, ExhibitionLike, ExhibitionPresence, ExhibitionView
 
 # ---------- 전시회 좋아요 ----------
 
@@ -108,3 +108,33 @@ def increase_view_count(db: Session, exhibition_id: int) -> None:
         .values(view_count=Exhibition.view_count + 1, updated_at=Exhibition.updated_at)
         .execution_options(synchronize_session=False)
     )
+
+
+# ---------- 지금 관람 중 ----------
+
+
+def touch_presence(db: Session, exhibition_id: int, viewer_key: str, now: datetime) -> bool:
+    """이미 있으면 시각만 바꾸고 True."""
+    result = db.execute(
+        update(ExhibitionPresence)
+        .where(ExhibitionPresence.exhibition_id == exhibition_id, ExhibitionPresence.viewer_key == viewer_key)
+        .values(last_seen_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1
+
+
+def add_presence(db: Session, exhibition_id: int, viewer_key: str, now: datetime) -> None:
+    db.add(ExhibitionPresence(exhibition_id=exhibition_id, viewer_key=viewer_key, last_seen_at=now))
+
+
+def count_present(db: Session, exhibition_id: int, since: datetime) -> int:
+    return db.scalar(
+        select(func.count()).where(
+            ExhibitionPresence.exhibition_id == exhibition_id, ExhibitionPresence.last_seen_at >= since
+        )
+    )
+
+
+def delete_stale_presence(db: Session, before: datetime) -> int:
+    return db.execute(delete(ExhibitionPresence).where(ExhibitionPresence.last_seen_at < before)).rowcount
