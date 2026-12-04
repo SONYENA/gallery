@@ -14,7 +14,7 @@
 | 1 | `signup`, `login` | ✅ |
 | 2 | `users` 확장 | ✅ |
 | 3 | `uploads`, `places`, `music` | ✅ |
-| 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
+| 4 | `exhibitions` ✅, `artworks` ✅, `blocks` ✅ | ✅ |
 | 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` | 🟡 |
 | 6 | 오픈 예약 (E3, E4), `notifications` (15), 실시간 관람자 수 (10-1) | ⬜ |
 | 7 | `search`, `recommendations` | ⬜ |
@@ -163,17 +163,23 @@
 - 전시회를 지우면 작품도 함께 지워짐. 다른 전시로 복사한 작품은 남음
 - 전시회당 작품 최대 100점
 
-## blocks (화면 D4-1~3, D1 순서 관리, 10-1~3)
+## blocks ✅ (화면 D4, D4-2, D4-3, D1 순서 관리, 10-1~3)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/exhibitions/{id}/blocks` | 🌐 | 관람 순서대로 작품, 글, 구분선 목록 |
-| PUT | `/exhibitions/{id}/blocks` | 👤 | 블록 구성과 순서를 한 번에 저장 |
+| GET | `/exhibitions/{id}/blocks` | 🌐 | 관람 순서대로 작품·글·구분선 블록. 편집(D4)과 관람(10-1~3)에서 같이 씀 |
+| PUT | `/exhibitions/{id}/blocks` | 👤 | 전시 구성 전체 저장 (D4 "저장", D1 "순서 관리") |
 
-- 블록 종류: 작품, 글(인용형·본문형·제목형, 최대 500자), 구분선·여백
-- 전시 소개글은 맨 위에 고정됩니다. 블록이 아니라 전시회의 소개 필드로 저장합니다.
-- 작품 순서도 블록 순서로 정합니다 (D1 "순서 관리").
-- ❓ 글 서식(굵게, 기울임, 가운데 정렬, 링크)을 어떤 형식으로 저장할지 프론트엔드와 정해야 합니다.
+- 응답: `{intro, items}`. `intro`는 맨 위 고정 소개글(전시회 `description`)입니다.
+- 블록: `{id, type, artwork, text, divider}` 중 type에 맞는 하나만 채워집니다.
+  - `artwork`: `{id, number, title, image_url, year, medium}`. 자세한 정보는 `GET /exhibitions/{id}/artworks`와 id로 맞춰 씁니다.
+  - `text`: `{style: quote|body|heading, content, align: left|center}`. 인용형·본문형·제목형
+  - `divider`: `{style: line|space}`. 구분선·여백
+- 글 내용은 **마크다운**(프론트와 결정): `**굵게**`, `*기울임*`, `[링크](https://...)`, 줄바꿈. 1~500자. 링크는 http/https만 허용합니다. ⚠️ 프론트는 마크다운 안의 HTML 태그를 그대로 그리지 않게 표시해야 합니다.
+- 저장할 때는 전체 블록을 순서대로 보냅니다. 전시의 작품은 모두 한 번씩 들어 있어야 합니다 (아니면 422 `BLOCKS_ARTWORKS_MISMATCH`).
+- 블록 순서대로 작품 번호(`position`, "01")가 다시 매겨집니다.
+- 작품을 추가·불러오기하면 맨 뒤에 작품 블록이 자동으로 붙고, 작품을 지우면 블록도 사라집니다.
+- 링크 공개 전시는 `?share_slug=`를 함께 보냅니다.
 
 ## follows ✅ (화면 9, 10-1, 13, C1, C8)
 
@@ -283,7 +289,6 @@
 
 | 항목 | 영향 받는 앱 |
 |---|---|
-| 글 블록 서식 저장 형식 | `blocks` |
 | 이번 주 추천 전시, 추천 검색어: 운영자가 고름 / 자동 | `home`, `search` |
 | AI 추천에 쓸 서비스 | `recommendations` |
 | 이메일 입력란 (로그인만 지원, 가입에는 없음) | `signup`, `users` |
