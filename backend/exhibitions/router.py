@@ -7,6 +7,7 @@ from core.database import get_db
 from core.exceptions import ErrorResponse
 from exhibitions import service
 from exhibitions.schemas import (
+    AuthorExhibitionsResponse,
     BasicInfoRequest,
     DesignRequest,
     ExhibitionResponse,
@@ -16,6 +17,7 @@ from exhibitions.schemas import (
 )
 from likes import service as likes
 from login.dependencies import CurrentUser, OptionalUser
+from users.service import get_profile
 
 router = APIRouter(tags=["전시회"])
 
@@ -56,6 +58,30 @@ def list_mine(
     ] = None,
 ) -> MyExhibitionsResponse:
     return service.list_mine(db, user, status_filter)
+
+
+@router.get(
+    "/users/{user_id}/exhibitions",
+    response_model=AuthorExhibitionsResponse,
+    summary="작가의 전시회 목록 (13, 10-3)",
+    description=(
+        "로그인하지 않아도 볼 수 있습니다. 보는 사람이 볼 수 있는 발행 전시만, 최근 발행한 순서로 줍니다. "
+        "전체 공개(이웃이면 이웃 공개 포함)이고 기간이 끝나 자동 비공개되지 않은 전시입니다. "
+        "링크 공개·나만 보기는 넣지 않습니다. 작가 본인에게는 발행한 전시를 모두 줍니다. "
+        "10-3 '다른 전시회'는 지금 보는 전시를 `exclude_exhibition_id`로 빼면 됩니다."
+    ),
+    responses=UNAUTHORIZED | {404: {"model": ErrorResponse, "description": "없는 사용자"}},
+)
+def list_by_author(
+    user_id: Annotated[int, Path(description="작가 id")],
+    viewer: OptionalUser,
+    db: DbSession,
+    exclude_exhibition_id: Annotated[int | None, Query(description="제외할 전시회 id")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> AuthorExhibitionsResponse:
+    author = get_profile(db, user_id)
+    return service.list_by_author(db, author.id, viewer, exclude_exhibition_id, limit, offset)
 
 
 @router.get(

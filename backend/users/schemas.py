@@ -61,6 +61,8 @@ class MeResponse(UserResponse):
 
     follower_count: int = Field(description="나를 이웃으로 추가한 사람 수")
     following_count: int = Field(description="내가 이웃으로 추가한 사람 수")
+    exhibition_count: int = Field(description="내 전시회 수 (임시저장 포함)")
+    artwork_count: int = Field(description="내 모든 전시회의 작품 수")
 
 
 class AuthorProfileResponse(ProfileResponse):
@@ -68,6 +70,9 @@ class AuthorProfileResponse(ProfileResponse):
 
     follower_count: int = Field(description="이 사람을 이웃으로 추가한 사람 수")
     following_count: int = Field(description="이 사람이 이웃으로 추가한 사람 수")
+    exhibition_count: int = Field(
+        description="내가 볼 수 있는 이 사람의 전시회 수 (`GET /users/{id}/exhibitions`의 total과 같음)"
+    )
     is_following: bool = Field(description="내가 이 사람을 이웃으로 추가했는지. 로그인 안 했으면 false")
     is_me: bool = Field(description="내 프로필인지 (이웃 버튼 숨김용)")
 
