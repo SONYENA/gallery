@@ -23,6 +23,10 @@ router = APIRouter(tags=["작품"])
 DbSession = Annotated[Session, Depends(get_db)]
 ExhibitionId = Annotated[int, Path(description="전시회 id")]
 ArtworkId = Annotated[int, Path(description="작품 id")]
+ShareSlug = Annotated[
+    str | None,
+    Query(max_length=20, description="링크 공개 전시를 공유 링크(`/e/{share_slug}`)로 본 경우 함께 보냅니다."),
+]
 
 UNAUTHORIZED = {401: {"model": ErrorResponse, "description": "인증 실패"}}
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "없거나 볼 권한이 없음"}}
@@ -37,8 +41,10 @@ OWNER_ONLY = UNAUTHORIZED | NOT_FOUND | INVALID
     description="작품 관리(D1)와 관람 화면에서 씁니다. 전시회를 볼 수 있는 사람만 볼 수 있습니다. 순서(`position`)대로.",
     responses=UNAUTHORIZED | NOT_FOUND,
 )
-def list_artworks(exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession) -> ArtworkListResponse:
-    return ArtworkListResponse(items=service.list_for_exhibition(db, exhibition_id, viewer))
+def list_artworks(
+    exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession, share_slug: ShareSlug = None
+) -> ArtworkListResponse:
+    return ArtworkListResponse(items=service.list_for_exhibition(db, exhibition_id, viewer, share_slug))
 
 
 @router.post(
@@ -53,7 +59,7 @@ def create(
     exhibition_id: ExhibitionId, data: ArtworkCreateRequest, user: CurrentUser, db: DbSession
 ) -> ArtworkResponse:
     exhibition = exhibitions.get_owned(db, exhibition_id, user)
-    return service.to_response(service.create(db, user, exhibition, data))
+    return service.to_response(db, service.create(db, user, exhibition, data), user)
 
 
 @router.post(
@@ -72,7 +78,7 @@ def import_artworks(
 ) -> ArtworkListResponse:
     exhibition = exhibitions.get_owned(db, exhibition_id, user)
     copies = service.import_copies(db, user, exhibition, data)
-    return ArtworkListResponse(items=[service.to_response(a) for a in copies])
+    return ArtworkListResponse(items=service.to_responses(db, copies, user))
 
 
 @router.get(
@@ -96,8 +102,10 @@ def list_mine(
     summary="작품 상세 (10-4)",
     responses=UNAUTHORIZED | NOT_FOUND,
 )
-def get(artwork_id: ArtworkId, viewer: OptionalUser, db: DbSession) -> ArtworkResponse:
-    return service.to_response(service.get_viewable(db, artwork_id, viewer))
+def get(
+    artwork_id: ArtworkId, viewer: OptionalUser, db: DbSession, share_slug: ShareSlug = None
+) -> ArtworkResponse:
+    return service.to_response(db, service.get_viewable(db, artwork_id, viewer, share_slug), viewer)
 
 
 @router.patch(
@@ -109,7 +117,7 @@ def get(artwork_id: ArtworkId, viewer: OptionalUser, db: DbSession) -> ArtworkRe
 )
 def update(artwork_id: ArtworkId, data: ArtworkUpdateRequest, user: CurrentUser, db: DbSession) -> ArtworkResponse:
     artwork, exhibition = service.get_owned(db, artwork_id, user)
-    return service.to_response(service.update(db, user, artwork, exhibition, data))
+    return service.to_response(db, service.update(db, user, artwork, exhibition, data), user)
 
 
 @router.patch(
@@ -127,7 +135,7 @@ def update_style(
     artwork_id: ArtworkId, data: ArtworkStyleRequest, user: CurrentUser, db: DbSession
 ) -> ArtworkResponse:
     artwork, exhibition = service.get_owned(db, artwork_id, user)
-    return service.to_response(service.update_style(db, artwork, exhibition, data))
+    return service.to_response(db, service.update_style(db, artwork, exhibition, data), user)
 
 
 @router.delete(

@@ -21,9 +21,11 @@ from exhibitions.schemas import (
     PublishCheckResponse,
     SettingsRequest,
     SettingsResponse,
+    StatsResponse,
     StatusCounts,
 )
 from follows.repository import is_following
+from likes import repository as likes
 from music import repository as music_repository
 from music.schemas import TrackResponse
 from uploads.service import get_owned_image
@@ -85,9 +87,18 @@ def get_owned(db: Session, exhibition_id: int, user: User) -> Exhibition:
     return exhibition
 
 
-def get_viewable(db: Session, exhibition_id: int, viewer: User | None) -> Exhibition:
+def get_viewable(
+    db: Session, exhibition_id: int, viewer: User | None, share_slug: str | None = None
+) -> Exhibition:
+    """share_slug: 링크 공개 전시를 공유 링크로 들어온 사람이 작품·좋아요 API를 쓸 때 함께 보낸다."""
     exhibition = repository.get(db, exhibition_id)
-    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=False):
+    via_link = (
+        exhibition is not None
+        and share_slug is not None
+        and exhibition.share_slug is not None
+        and secrets.compare_digest(exhibition.share_slug, share_slug)
+    )
+    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=via_link):
         raise _not_found()
     return exhibition
 
@@ -102,8 +113,16 @@ def get_by_slug(db: Session, slug: str, viewer: User | None) -> Exhibition:
 # ---------- 응답 만들기 ----------
 
 
-def to_response(exhibition: Exhibition, viewer: User | None) -> ExhibitionResponse:
+def visible_like_count(exhibition: Exhibition, viewer: User | None, count: int) -> int | None:
+    """'좋아요 수 표시'를 끈 전시회는 작가 본인에게만 숫자를 보여준다."""
+    if exhibition.show_like_count or (viewer is not None and viewer.id == exhibition.owner_id):
+        return count
+    return None
+
+
+def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> ExhibitionResponse:
     e = exhibition
+    like_count = likes.exhibition_like_counts(db, [e.id]).get(e.id, 0)
     place = None
     if e.place_name:
         place = PlaceResponse(
@@ -146,6 +165,11 @@ def to_response(exhibition: Exhibition, viewer: User | None) -> ExhibitionRespon
             allow_save_share=e.allow_save_share,
             auto_close_after_end=e.auto_close_after_end,
         ),
+        stats=StatsResponse(
+            view_count=e.view_count,
+            like_count=visible_like_count(e, viewer, like_count),
+            is_liked=viewer is not None and likes.exhibition_liked(db, viewer.id, e.id),
+        ),
         share_slug=e.share_slug,
         owner=OwnerResponse.model_validate(e.owner),
         published_at=e.published_at,
@@ -157,6 +181,8 @@ def to_response(exhibition: Exhibition, viewer: User | None) -> ExhibitionRespon
 def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitionsResponse:
     counts = repository.count_by_status(db, user.id)
     published, draft = counts.get("published", 0), counts.get("draft", 0)
+    exhibitions = repository.list_by_owner(db, user.id, status_filter)
+    like_counts = likes.exhibition_like_counts(db, [e.id for e in exhibitions])
     return MyExhibitionsResponse(
         counts=StatusCounts(all=published + draft, published=published, draft=draft),
         items=[
@@ -168,9 +194,11 @@ def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitio
                 cover_image_url=e.cover_image.url if e.cover_image else None,
                 start_date=e.start_date,
                 end_date=e.end_date,
+                view_count=e.view_count,
+                like_count=like_counts.get(e.id, 0),
                 updated_at=e.updated_at,
             )
-            for e in repository.list_by_owner(db, user.id, status_filter)
+            for e in exhibitions
         ],
     )
 

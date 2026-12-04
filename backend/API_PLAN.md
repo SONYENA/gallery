@@ -15,7 +15,7 @@
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
-| 5 | `follows` ✅, `home`, `likes`, `guestbook` | 🟡 |
+| 5 | `follows` ✅, `likes` ✅, `home`, `guestbook` | 🟡 |
 | 6 | `search`, `recommendations` | ⬜ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
@@ -103,7 +103,7 @@
 3. `python -m music.sync`: 음원을 받아 DB에 반영. 목록에서 뺀 곡은 "사용 안 함"
 - 배포 서버에서도 `python -m music.sync`를 한 번 실행해야 합니다 (음원 파일은 Git에 올리지 않음).
 
-## exhibitions ✅ (화면 C1~C7, C5, D5~D7, 9, 10, 11) — 조회수만 남음
+## exhibitions ✅ (화면 C1~C7, C5, D5~D7, 9, 10, 11)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
@@ -115,9 +115,8 @@
 | POST | `/exhibitions/{id}/publish` | 👤 | 필수 항목 검사 후 발행, 공유 링크 생성 (D7) |
 | DELETE | `/exhibitions/{id}` | 👤 | 전시회 삭제 (C5) |
 | GET | `/users/me/exhibitions?status=` | 🔑 | 내 전시회 목록과 전체·공개·임시저장 개수 (C1) |
-| GET | `/exhibitions/{id}` | 🌐 | 상세. 공개 범위를 검사. 좋아요·방명록·조회수는 해당 앱에서 추가 (9, C5) |
+| GET | `/exhibitions/{id}` | 🌐 | 상세. 공개 범위를 검사. `stats`에 조회수·좋아요 수·내 좋아요 여부 (9, C5). 호출하면 조회수 +1 |
 | GET | `/e/{slug}` | 🌐 | 공유 링크로 조회 (D7) |
-| POST | `/exhibitions/{id}/views` | 🌐 | 조회수 +1. 같은 사람이 짧은 시간에 다시 보면 세지 않음 ⬜ (`likes`와 함께) |
 
 **공개 범위:** 전체 공개, 이웃 공개, 링크 공개, 나만 보기
 
@@ -136,7 +135,7 @@
 - **코드 값:** 카테고리 `travel` 여행 · `daily` 일상 · `landscape` 풍경 · `portrait` 인물 · `film` 필름사진 · `music` 음악 · `art` 전시·예술 · `etc` 기타 / 테마 `modern_white` · `warm_beige` · `dark_gallery` · `classic_wood` / 레이아웃 `wall` · `grid` · `slide` / 글꼴 `serif` 명조 · `sans` 고딕 / 표지 `image_full` · `image_title` · `title_only` / 공개 범위 `public` · `followers` · `link` · `private`
 - 장소는 `GET /places/search` 결과 항목을 그대로 `place`에 보내면 됩니다.
 
-## artworks ✅ (화면 D1~D3, D4-2, 10-4) — 좋아요는 `likes`에서 추가
+## artworks ✅ (화면 D1~D3, D4-2, 10-4)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
@@ -199,15 +198,28 @@
 | GET | `/categories` | 🌐 | 카테고리 8개와 대표 이미지 |
 | GET | `/exhibitions?category=&sort=popular\|latest` | 🌐 | 전체 공개 전시 목록 (카테고리, 인기, 최신 탭) |
 
-## likes (화면 10-3, 10-4, 12)
+## likes ✅ (화면 9, 10-3, 10-4, 12, C1)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
 | PUT / DELETE | `/exhibitions/{id}/like` | 🔑 | 전시회 좋아요 / 취소 |
 | PUT / DELETE | `/artworks/{id}/like` | 🔑 | 작품 좋아요 / 취소 |
-| PUT / DELETE | `/guestbook/{id}/like` | 🔑 | 방명록 좋아요 / 취소 |
+| PUT / DELETE | `/guestbook/{id}/like` | 🔑 | 방명록 좋아요 / 취소 ⬜ (`guestbook`과 함께) |
 
-"좋아요 수 표시"가 꺼진 전시회는 작가 본인에게만 숫자를 보여줍니다.
+- 응답: `{is_liked, like_count}`. 이미 눌렀거나 누르지 않았어도 200입니다.
+- 볼 수 있는 전시회에만 누를 수 있고(아니면 404), 발행 전 전시회는 422 `NOT_PUBLISHED`입니다.
+- "좋아요 수 표시"가 꺼진 전시회는 작가 본인이 아니면 `like_count`가 `null`입니다 (전시회·작품 모두).
+- 전시회 상세의 `stats`: `{view_count, like_count, is_liked}`. 작품 응답에도 `like_count`, `is_liked`가 있습니다.
+- 내 전시회 목록(C1) 항목에 `view_count`, `like_count`가 있습니다.
+- 작품을 불러오기(복사)하면 좋아요는 0부터 시작합니다.
+
+**조회수**
+- `GET /exhibitions/{id}`, `GET /e/{slug}`를 부르면 1 오릅니다. 따로 호출할 API는 없습니다.
+- 작가 본인, 임시저장 전시, 같은 사람이 30분 안에 다시 본 경우는 세지 않습니다.
+- 로그인하지 않은 사람은 IP와 브라우저 정보로 구분합니다 (해시만 저장). ⚠️ 배포할 때 프록시(nginx 등) 뒤에 두면 uvicorn에 `--proxy-headers --forwarded-allow-ips=<프록시 IP>`를 줘야 실제 IP로 구분됩니다.
+
+**링크 공개 전시** (`visibility: link`)
+- `/e/{slug}`로 들어온 사람이 작품 목록·작품 상세·좋아요 API를 부를 때는 `?share_slug={slug}`를 함께 보내야 합니다. 없으면 404입니다.
 
 ## guestbook (화면 10-3, 12)
 

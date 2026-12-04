@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Double, ForeignKey, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Double, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -67,6 +67,8 @@ class Exhibition(Base):
 
     # 발행 (D7). 공유 링크는 처음 발행할 때 만든다.
     share_slug: Mapped[str | None] = mapped_column(String(20), unique=True)
+    # 조회수. 같은 사람이 30분 안에 다시 보면 세지 않는다 (likes.service.record_view).
+    view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     published_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now, onupdate=_now)
