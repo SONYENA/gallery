@@ -15,7 +15,7 @@
 | 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
-| 5 | `follows` ✅, `likes` ✅, `home`, `guestbook` | 🟡 |
+| 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `home` | 🟡 |
 | 6 | `search`, `recommendations` | ⬜ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
@@ -204,7 +204,7 @@
 |---|---|---|---|
 | PUT / DELETE | `/exhibitions/{id}/like` | 🔑 | 전시회 좋아요 / 취소 |
 | PUT / DELETE | `/artworks/{id}/like` | 🔑 | 작품 좋아요 / 취소 |
-| PUT / DELETE | `/guestbook/{id}/like` | 🔑 | 방명록 좋아요 / 취소 ⬜ (`guestbook`과 함께) |
+| PUT / DELETE | `/guestbook/{id}/like` | 🔑 | 방명록 좋아요 / 취소 (`guestbook` 참고) |
 
 - 응답: `{is_liked, like_count}`. 이미 눌렀거나 누르지 않았어도 200입니다.
 - 볼 수 있는 전시회에만 누를 수 있고(아니면 404), 발행 전 전시회는 422 `NOT_PUBLISHED`입니다.
@@ -221,13 +221,22 @@
 **링크 공개 전시** (`visibility: link`)
 - `/e/{slug}`로 들어온 사람이 작품 목록·작품 상세·좋아요 API를 부를 때는 `?share_slug={slug}`를 함께 보내야 합니다. 없으면 404입니다.
 
-## guestbook (화면 10-3, 12)
+## guestbook ✅ (화면 10-3, 12)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/exhibitions/{id}/guestbook?sort=latest\|likes` | 🌐 | 방명록 목록 |
-| POST | `/exhibitions/{id}/guestbook` | 🔑 | 방명록 작성. "방명록 허용"이 꺼져 있으면 거부 |
-| DELETE | `/guestbook/{id}` | 👤 | 작성자 또는 작가가 삭제 (디자인에는 없지만 필요) |
+| GET | `/exhibitions/{id}/guestbook?sort=latest\|likes&limit=&offset=` | 🌐 | 방명록 목록. 10-3 미리보기는 `limit=1` |
+| POST | `/exhibitions/{id}/guestbook` | 🔑 | 방명록 남기기 (1~300자, 줄바꿈 가능) |
+| DELETE | `/guestbook/{id}` | 🔑 | 글쓴이 또는 전시 작가가 삭제 |
+| PUT / DELETE | `/guestbook/{id}/like` | 🔑 | 방명록 좋아요 / 취소 |
+
+- 목록 응답: `{total, items}`. 각 글에 `author{id, username, nickname, profile_image_url}`, `content`, `like_count`, `is_liked`, `can_delete`, `created_at`. "2시간 전" 표시는 프론트에서 `created_at`으로 계산합니다.
+- 전시회 상세 `stats.guestbook_count`가 "방명록 327"의 숫자입니다.
+- 발행한 전시회에만 남길 수 있습니다 (422 `NOT_PUBLISHED`).
+- "방명록 허용"을 끄면 새 글은 422 `GUESTBOOK_DISABLED`이고, 기존 글은 작가 본인만 봅니다 (다른 사람에게는 빈 목록, 개수 0). 내가 쓴 글은 언제든 지울 수 있습니다.
+- "좋아요 수 표시"가 꺼진 전시회는 방명록 좋아요 수도 작가 본인이 아니면 `null`입니다.
+- 링크 공개 전시는 `?share_slug=`를 함께 보냅니다 (목록, 작성, 좋아요).
+- 수정 기능은 디자인에 없어서 만들지 않았습니다.
 
 ## search (화면 6)
 
