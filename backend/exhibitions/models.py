@@ -62,6 +62,7 @@ class Exhibition(Base):
     visibility: Mapped[str] = mapped_column(String(20), default="public")
     allow_guestbook: Mapped[bool] = mapped_column(Boolean, default=True)
     show_like_count: Mapped[bool] = mapped_column(Boolean, default=True)
+    allow_artwork_comments: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     allow_save_share: Mapped[bool] = mapped_column(Boolean, default=False)
     auto_close_after_end: Mapped[bool] = mapped_column(Boolean, default=True)
 

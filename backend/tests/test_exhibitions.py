@@ -91,6 +91,7 @@ def test_create_draft_with_defaults(client):
         "visibility": "public",
         "allow_guestbook": True,
         "show_like_count": True,
+        "allow_artwork_comments": True,
         "allow_save_share": False,
         "auto_close_after_end": True,
     }

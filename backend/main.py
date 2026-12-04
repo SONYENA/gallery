@@ -7,6 +7,7 @@ from core.exceptions import register_exception_handlers
 from core.storage import get_storage
 from artworks.router import router as artworks_router
 from exhibitions.router import router as exhibitions_router
+from comments.router import router as comments_router
 from follows.router import router as follows_router
 from guestbook.router import router as guestbook_router
 from likes.router import router as likes_router
@@ -42,6 +43,7 @@ app.include_router(exhibitions_router, prefix="/api/v1")
 app.include_router(artworks_router, prefix="/api/v1")
 app.include_router(likes_router, prefix="/api/v1")
 app.include_router(guestbook_router, prefix="/api/v1")
+app.include_router(comments_router, prefix="/api/v1")
 
 # 업로드한 이미지 제공 (로컬 저장소를 쓸 때)
 app.mount("/media", StaticFiles(directory=get_storage().root), name="media")
