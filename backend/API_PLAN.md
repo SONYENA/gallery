@@ -15,7 +15,7 @@
 | 2 | `users` 확장 | ✅ |
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` ✅ | ✅ |
-| 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` | 🟡 |
+| 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` ✅ | ✅ |
 | 6 | 오픈 예약 (E3, E4), `notifications` (15), 실시간 관람자 수 (10-1) | ⬜ |
 | 7 | `search`, `recommendations` | ⬜ |
 
@@ -199,13 +199,19 @@
   - `GET /users/{id}`: 위 두 값 + `is_following`, `is_me`. 로그인하지 않아도 볼 수 있고, 그때 `is_following`은 false입니다.
 - 이웃으로 추가하면 그 작가의 "이웃 공개" 전시를 볼 수 있습니다.
 
-## home (화면 4, 5)
+## home ✅ (화면 4, 5)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/home` | 🌐 | 이번 주의 추천 전시 ❓, 지금 인기 있는 전시회 |
-| GET | `/categories` | 🌐 | 카테고리 8개와 대표 이미지 |
-| GET | `/exhibitions?category=&sort=popular\|latest` | 🌐 | 전체 공개 전시 목록 (카테고리, 인기, 최신 탭) |
+| GET | `/home` | 🌐 | 이번 주의 추천 전시 1개(`featured`) + 지금 인기 있는 전시회 10개(`popular`) |
+| GET | `/exhibitions?category=&sort=popular\|latest&limit=&offset=` | 🌐 | 공개 전시 목록 (04 인기·최신 탭, 05 카테고리 선택 후) |
+| GET | `/categories` | 🌐 | 카테고리 8개(화면 순서), 대표 이미지, 전시 수 |
+
+- 전체 공개 + 발행 + 기간이 끝나지 않은 전시만 나옵니다.
+- **인기**(팀 결정): 최근 7일 동안 받은 좋아요 수 → 같으면 전체 좋아요 수 → 최근 발행 순. 추천 전시는 인기 1위이고, `popular`에서는 빠집니다.
+- **최신**: 최근 발행 순
+- 카드: `id, title, subtitle, category, cover_image_url, start_date, end_date, owner, like_count, published_at`. `like_count`는 전체 좋아요 수이고, "좋아요 수 표시"가 꺼져 있으면 작가 본인이 아니면 null입니다.
+- 카테고리 대표 이미지는 그 카테고리 인기 1위 전시의 표지이고, 전시가 없으면 null입니다 (프론트 기본 그라데이션).
 
 ## likes ✅ (화면 9, 10-3, 10-4, 12, C1)
 
@@ -289,7 +295,7 @@
 
 | 항목 | 영향 받는 앱 |
 |---|---|
-| 이번 주 추천 전시, 추천 검색어: 운영자가 고름 / 자동 | `home`, `search` |
+| 추천 검색어: 운영자가 고름 / 자동 (추천 전시는 자동으로 결정) | `search` |
 | AI 추천에 쓸 서비스 | `recommendations` |
 | 이메일 입력란 (로그인만 지원, 가입에는 없음) | `signup`, `users` |
 | 알림: 앱 안 알림만 / 웹 푸시까지 (15) | `notifications` |
