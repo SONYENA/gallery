@@ -194,6 +194,10 @@ class ArtworkResponse(BaseModel):
     height_cm: float | None
     tags: list[str]
     style: ArtworkStyleResponse
+    like_count: int | None = Field(
+        description="좋아요 수. 전시회의 '좋아요 수 표시'가 꺼져 있으면 작가 본인이 아니면 null"
+    )
+    is_liked: bool = Field(description="내가 좋아요를 눌렀는지. 로그인 안 했으면 false")
     created_at: Annotated[datetime, AfterValidator(_utc)]
     updated_at: Annotated[datetime, AfterValidator(_utc)]
 

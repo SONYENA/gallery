@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -14,6 +14,7 @@ from exhibitions.schemas import (
     PublishCheckResponse,
     SettingsRequest,
 )
+from likes import service as likes
 from login.dependencies import CurrentUser, OptionalUser
 
 router = APIRouter(tags=["전시회"])
@@ -36,7 +37,7 @@ OWNER_ONLY = UNAUTHORIZED | NOT_FOUND | INVALID
     responses=UNAUTHORIZED,
 )
 def create(user: CurrentUser, db: DbSession) -> ExhibitionResponse:
-    return service.to_response(service.create(db, user), user)
+    return service.to_response(db, service.create(db, user), user)
 
 
 @router.get(
@@ -63,25 +64,35 @@ def list_mine(
     summary="전시회 상세",
     description=(
         "로그인하지 않아도 볼 수 있습니다. 공개 범위에 따라 볼 수 없으면 404입니다. "
-        "작가 본인은 임시저장·비공개 전시도 볼 수 있습니다 (`is_owner: true`)."
+        "작가 본인은 임시저장·비공개 전시도 볼 수 있습니다 (`is_owner: true`). "
+        "호출할 때 조회수가 1 오릅니다 (작가 본인, 30분 안에 다시 본 경우는 제외)."
     ),
     responses=UNAUTHORIZED | NOT_FOUND,
 )
-def get(exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession) -> ExhibitionResponse:
-    return service.to_response(service.get_viewable(db, exhibition_id, viewer), viewer)
+def get(
+    exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession, request: Request
+) -> ExhibitionResponse:
+    exhibition = service.get_viewable(db, exhibition_id, viewer)
+    likes.record_view(db, exhibition, viewer, request)
+    return service.to_response(db, exhibition, viewer)
 
 
 @router.get(
     "/e/{slug}",
     response_model=ExhibitionResponse,
     summary="공유 링크로 전시회 보기",
-    description="발행 후 받는 `share_slug`로 조회합니다. 링크 공개 전시는 이 주소로만 볼 수 있습니다.",
+    description=(
+        "발행 후 받는 `share_slug`로 조회합니다. 링크 공개 전시는 이 주소로만 볼 수 있습니다. "
+        "이 전시의 작품·좋아요 API를 부를 때는 `?share_slug=`를 함께 보내세요. 조회수가 1 오릅니다."
+    ),
     responses=UNAUTHORIZED | NOT_FOUND,
 )
 def get_by_slug(
-    slug: Annotated[str, Path(max_length=20)], viewer: OptionalUser, db: DbSession
+    slug: Annotated[str, Path(max_length=20)], viewer: OptionalUser, db: DbSession, request: Request
 ) -> ExhibitionResponse:
-    return service.to_response(service.get_by_slug(db, slug, viewer), viewer)
+    exhibition = service.get_by_slug(db, slug, viewer)
+    likes.record_view(db, exhibition, viewer, request)
+    return service.to_response(db, exhibition, viewer)
 
 
 @router.patch(
@@ -98,7 +109,7 @@ def update_basic(
     exhibition_id: ExhibitionId, data: BasicInfoRequest, user: CurrentUser, db: DbSession
 ) -> ExhibitionResponse:
     exhibition = service.get_owned(db, exhibition_id, user)
-    return service.to_response(service.update_basic(db, user, exhibition, data), user)
+    return service.to_response(db, service.update_basic(db, user, exhibition, data), user)
 
 
 @router.patch(
@@ -112,7 +123,7 @@ def update_design(
     exhibition_id: ExhibitionId, data: DesignRequest, user: CurrentUser, db: DbSession
 ) -> ExhibitionResponse:
     exhibition = service.get_owned(db, exhibition_id, user)
-    return service.to_response(service.update_design(db, exhibition, data), user)
+    return service.to_response(db, service.update_design(db, exhibition, data), user)
 
 
 @router.patch(
@@ -126,7 +137,7 @@ def update_settings(
     exhibition_id: ExhibitionId, data: SettingsRequest, user: CurrentUser, db: DbSession
 ) -> ExhibitionResponse:
     exhibition = service.get_owned(db, exhibition_id, user)
-    return service.to_response(service.update_settings(db, exhibition, data), user)
+    return service.to_response(db, service.update_settings(db, exhibition, data), user)
 
 
 @router.get(
@@ -152,7 +163,7 @@ def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession)
 )
 def publish(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> ExhibitionResponse:
     exhibition = service.get_owned(db, exhibition_id, user)
-    return service.to_response(service.publish(db, exhibition), user)
+    return service.to_response(db, service.publish(db, exhibition), user)
 
 
 @router.delete(

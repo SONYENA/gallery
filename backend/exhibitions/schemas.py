@@ -213,6 +213,14 @@ class SettingsResponse(BaseModel):
     auto_close_after_end: bool
 
 
+class StatsResponse(BaseModel):
+    view_count: int = Field(description="조회수")
+    like_count: int | None = Field(
+        description="좋아요 수. '좋아요 수 표시'가 꺼져 있으면 작가 본인이 아니면 null"
+    )
+    is_liked: bool = Field(description="내가 좋아요를 눌렀는지. 로그인 안 했으면 false")
+
+
 class ExhibitionResponse(BaseModel):
     id: int
     status: Status
@@ -229,6 +237,7 @@ class ExhibitionResponse(BaseModel):
     description: str | None
     design: DesignResponse
     settings: SettingsResponse
+    stats: StatsResponse
     share_slug: str | None = Field(description="공유 링크용. 발행 후 생김 (예: /e/{share_slug})")
     owner: OwnerResponse
     published_at: UtcDateTime | None
@@ -246,6 +255,8 @@ class ExhibitionSummary(BaseModel):
     cover_image_url: str | None
     start_date: date | None
     end_date: date | None
+    view_count: int
+    like_count: int
     updated_at: UtcDateTime
 
 

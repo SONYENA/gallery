@@ -19,7 +19,9 @@ from artworks.schemas import (
 )
 from core.exceptions import AppError
 from exhibitions import service as exhibitions
+from exhibitions import repository as exhibition_repository
 from exhibitions.models import Exhibition
+from likes import repository as likes
 from uploads.service import get_owned_image
 from users.models import User
 
@@ -36,35 +38,54 @@ def _touch(exhibition: Exhibition) -> None:
     exhibition.updated_at = datetime.now(UTC)
 
 
-def to_response(artwork: Artwork) -> ArtworkResponse:
-    return ArtworkResponse(
-        id=artwork.id,
-        exhibition_id=artwork.exhibition_id,
-        position=artwork.position,
-        image=ArtworkImageResponse.model_validate(artwork.image),
-        title=artwork.title,
-        description=artwork.description,
-        year=artwork.year,
-        medium=artwork.medium,
-        width_cm=artwork.width_cm,
-        height_cm=artwork.height_cm,
-        tags=[tag.name for tag in artwork.tags],
-        style=ArtworkStyleResponse.model_validate(artwork),
-        created_at=artwork.created_at,
-        updated_at=artwork.updated_at,
-    )
+def to_responses(db: Session, artworks: list[Artwork], viewer: User | None) -> list[ArtworkResponse]:
+    ids = [a.id for a in artworks]
+    like_counts = likes.artwork_like_counts(db, ids)
+    liked = likes.liked_artwork_ids(db, viewer.id, ids) if viewer is not None else set()
+    responses = []
+    for artwork in artworks:
+        exhibition = exhibition_repository.get(db, artwork.exhibition_id)
+        responses.append(
+            ArtworkResponse(
+                id=artwork.id,
+                exhibition_id=artwork.exhibition_id,
+                position=artwork.position,
+                image=ArtworkImageResponse.model_validate(artwork.image),
+                title=artwork.title,
+                description=artwork.description,
+                year=artwork.year,
+                medium=artwork.medium,
+                width_cm=artwork.width_cm,
+                height_cm=artwork.height_cm,
+                tags=[tag.name for tag in artwork.tags],
+                style=ArtworkStyleResponse.model_validate(artwork),
+                like_count=exhibitions.visible_like_count(
+                    exhibition, viewer, like_counts.get(artwork.id, 0)
+                ),
+                is_liked=artwork.id in liked,
+                created_at=artwork.created_at,
+                updated_at=artwork.updated_at,
+            )
+        )
+    return responses
+
+
+def to_response(db: Session, artwork: Artwork, viewer: User | None) -> ArtworkResponse:
+    return to_responses(db, [artwork], viewer)[0]
 
 
 # ---------- 권한 ----------
 
 
-def get_viewable(db: Session, artwork_id: int, viewer: User | None) -> Artwork:
+def get_viewable(
+    db: Session, artwork_id: int, viewer: User | None, share_slug: str | None = None
+) -> Artwork:
     artwork = repository.get(db, artwork_id)
     if artwork is None:
         raise _not_found()
     try:
         # 작품은 속한 전시회를 볼 수 있는 사람만 볼 수 있다.
-        exhibitions.get_viewable(db, artwork.exhibition_id, viewer)
+        exhibitions.get_viewable(db, artwork.exhibition_id, viewer, share_slug)
     except AppError:
         raise _not_found() from None
     return artwork
@@ -93,9 +114,11 @@ def _ensure_room(db: Session, exhibition: Exhibition, adding: int) -> None:
 # ---------- 조회 ----------
 
 
-def list_for_exhibition(db: Session, exhibition_id: int, viewer: User | None) -> list[ArtworkResponse]:
-    exhibition = exhibitions.get_viewable(db, exhibition_id, viewer)
-    return [to_response(a) for a in repository.list_by_exhibition(db, exhibition.id)]
+def list_for_exhibition(
+    db: Session, exhibition_id: int, viewer: User | None, share_slug: str | None = None
+) -> list[ArtworkResponse]:
+    exhibition = exhibitions.get_viewable(db, exhibition_id, viewer, share_slug)
+    return to_responses(db, repository.list_by_exhibition(db, exhibition.id), viewer)
 
 
 def list_mine(db: Session, user: User, exclude_exhibition_id: int | None) -> MyArtworksResponse:
