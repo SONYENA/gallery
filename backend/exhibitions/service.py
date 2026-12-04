@@ -44,9 +44,9 @@ REQUIRED_BASIC = {
     "category": "카테고리를 선택해 주세요.",
     "cover_image_id": "대표 이미지를 선택해 주세요.",
 }
+# 레이아웃 선택은 디자인(C3)에서 빠져서 필수가 아니다. 보내면 저장만 한다.
 REQUIRED_DESIGN = {
     "theme": "테마를 선택해 주세요.",
-    "layout": "레이아웃을 선택해 주세요.",
 }
 
 

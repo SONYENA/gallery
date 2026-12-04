@@ -63,3 +63,20 @@ def list_public(
     else:
         query = query.order_by(*latest)
     return total, list(db.scalars(query.limit(limit).offset(offset)))
+
+
+def list_upcoming(db: Session, now: datetime, limit: int) -> list[Exhibition]:
+    """오픈 예정 전시 (04): 전체 공개 + 오픈 전 포스터 공개. 오픈이 가까운 순."""
+    return list(
+        db.scalars(
+            select(Exhibition)
+            .where(
+                Exhibition.status == "scheduled",
+                Exhibition.visibility == "public",
+                Exhibition.show_poster_before_open.is_(True),
+                Exhibition.opens_at > now,
+            )
+            .order_by(Exhibition.opens_at, Exhibition.id)
+            .limit(limit)
+        )
+    )

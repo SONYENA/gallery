@@ -112,7 +112,7 @@
 |---|---|---|---|
 | POST | `/exhibitions` | 🔑 | 임시저장으로 생성. 비어 있는 항목이 있어도 저장됨 |
 | PATCH | `/exhibitions/{id}` | 👤 | 기본 정보: 제목, 부제목, 카테고리, 대표 이미지, 기간, 장소, 소개 (C2) |
-| PATCH | `/exhibitions/{id}/design` | 👤 | 테마, 레이아웃, 배경색, 강조색, 글꼴, 표지 스타일, 배경음악 (C3, C4) |
+| PATCH | `/exhibitions/{id}/design` | 👤 | 테마, 배경색, 강조색, 글꼴, 표지 스타일, 배경음악 (C3, C4). 레이아웃은 선택 |
 | PATCH | `/exhibitions/{id}/settings` | 👤 | 공개 범위 4종, 방명록 허용, 좋아요 수 표시, 저장·공유 허용, 기간 종료 시 자동 비공개 (D6) |
 | GET | `/exhibitions/{id}/publish-check` | 👤 | 발행 전 확인: 기본 정보, 전시관 꾸미기, 작품 1점 이상 + 작품 수 (D6) |
 | POST | `/exhibitions/{id}/publish` | 👤 | 필수 항목 검사 후 발행, 공유 링크 생성 (D7) |
@@ -134,7 +134,7 @@
 
 - 볼 권한이 없으면 403이 아니라 **404**로 응답합니다 (비공개 전시가 있다는 사실도 숨김).
 - 로그인하지 않아도 되는 조회 API에 만료된 토큰을 보내면 401입니다. 앱은 토큰을 재발급받은 뒤 다시 요청해야 합니다.
-- **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 레이아웃, 작품 1점 이상. 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
+- **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 작품 1점 이상. (레이아웃은 C3 디자인에서 빠져 필수가 아님. 보내면 저장만 함) 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
 - **코드 값:** 카테고리 `travel` 여행 · `daily` 일상 · `landscape` 풍경 · `portrait` 인물 · `film` 필름사진 · `music` 음악 · `art` 전시·예술 · `etc` 기타 / 테마 `modern_white` · `warm_beige` · `dark_gallery` · `classic_wood` / 레이아웃 `wall` · `grid` · `slide` / 글꼴 `serif` 명조 · `sans` 고딕 / 표지 `image_full` · `image_title` · `title_only` / 공개 범위 `public` · `followers` · `link` · `private`
 - 장소는 `GET /places/search` 결과 항목을 그대로 `place`에 보내면 됩니다.
 
