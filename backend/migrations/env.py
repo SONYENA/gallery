@@ -9,6 +9,7 @@ from core.database import Base, engine
 import artworks.models  # noqa: F401, E402
 import exhibitions.models  # noqa: F401, E402
 import follows.models  # noqa: F401, E402
+import guestbook.models  # noqa: F401, E402
 import likes.models  # noqa: F401, E402
 import login.models  # noqa: F401, E402
 import music.models  # noqa: F401, E402

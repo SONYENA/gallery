@@ -25,6 +25,7 @@ from exhibitions.schemas import (
     StatusCounts,
 )
 from follows.repository import is_following
+from guestbook import repository as guestbook
 from likes import repository as likes
 from music import repository as music_repository
 from music.schemas import TrackResponse
@@ -120,6 +121,13 @@ def visible_like_count(exhibition: Exhibition, viewer: User | None, count: int) 
     return None
 
 
+def guestbook_count(db: Session, exhibition: Exhibition, viewer: User | None) -> int:
+    """'방명록 허용'을 끄면 작가 본인만 기존 글을 볼 수 있다 (guestbook.service.is_visible과 같은 규칙)."""
+    if exhibition.allow_guestbook or (viewer is not None and viewer.id == exhibition.owner_id):
+        return guestbook.count_by_exhibition(db, exhibition.id)
+    return 0
+
+
 def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> ExhibitionResponse:
     e = exhibition
     like_count = likes.exhibition_like_counts(db, [e.id]).get(e.id, 0)
@@ -169,6 +177,7 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
             view_count=e.view_count,
             like_count=visible_like_count(e, viewer, like_count),
             is_liked=viewer is not None and likes.exhibition_liked(db, viewer.id, e.id),
+            guestbook_count=guestbook_count(db, e, viewer),
         ),
         share_slug=e.share_slug,
         owner=OwnerResponse.model_validate(e.owner),

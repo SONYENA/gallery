@@ -219,6 +219,7 @@ class StatsResponse(BaseModel):
         description="좋아요 수. '좋아요 수 표시'가 꺼져 있으면 작가 본인이 아니면 null"
     )
     is_liked: bool = Field(description="내가 좋아요를 눌렀는지. 로그인 안 했으면 false")
+    guestbook_count: int = Field(description="방명록 글 수. '방명록 허용'이 꺼져 있으면 작가 본인이 아니면 0")
 
 
 class ExhibitionResponse(BaseModel):
