@@ -61,7 +61,8 @@ class Artwork(Base):
     image_id: Mapped[int] = mapped_column(ForeignKey("images.id"), index=True)
 
     # 작품 정보 (D2)
-    title: Mapped[str] = mapped_column(String(60))
+    # 사진 여러 장을 한 번에 올리면 제목 없이 만들어지고, 작가가 나중에 채운다 (D1).
+    title: Mapped[str | None] = mapped_column(String(60))
     description: Mapped[str | None] = mapped_column(Text)
     year: Mapped[int | None] = mapped_column(Integer)
     medium: Mapped[str | None] = mapped_column(String(50))

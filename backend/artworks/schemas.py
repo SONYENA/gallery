@@ -45,9 +45,10 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
+# 비워 둘 수 있다. 빈 글자는 null로 저장한다.
 Title = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    StringConstraints(strip_whitespace=True, max_length=60),
     AfterValidator(_single_line),
 ]
 Medium = Annotated[
@@ -85,7 +86,7 @@ class ArtworkCreateRequest(BaseModel):
     )
 
     image_id: int = Field(description="`POST /uploads/images`로 받은 id")
-    title: Title
+    title: Title | None = Field(default=None, description="비워 두면 제목 없음 (관람 화면에서는 '무제')")
     description: Description | None = None
     year: Year | None = Field(default=None, description="제작 연도")
     medium: Medium | None = Field(default=None, description="기법 / 재료")
@@ -95,7 +96,7 @@ class ArtworkCreateRequest(BaseModel):
 
 
 class ArtworkUpdateRequest(BaseModel):
-    """작품 정보 수정. 보낸 항목만 바뀌고, null을 보내면 비운다 (사진·제목은 비울 수 없음)."""
+    """작품 정보 수정. 보낸 항목만 바뀌고, null을 보내면 비운다 (사진·태그는 비울 수 없음)."""
 
     model_config = ConfigDict(
         json_schema_extra={"example": {"title": "바다의 오후", "tags": ["바다", "여름"]}}
@@ -110,7 +111,7 @@ class ArtworkUpdateRequest(BaseModel):
     height_cm: SizeCm | None = None
     tags: Tags | None = None
 
-    @field_validator("image_id", "title", "tags", mode="before")
+    @field_validator("image_id", "tags", mode="before")
     @classmethod
     def _not_null(cls, value: object) -> object:
         if value is None:
@@ -151,6 +152,16 @@ class ArtworkStyleRequest(BaseModel):
         return value
 
 
+class ArtworkBulkCreateRequest(BaseModel):
+    """사진 여러 장 한번에 추가 (D1). 사진마다 제목 없는 작품이 하나씩 생긴다."""
+
+    model_config = ConfigDict(json_schema_extra={"example": {"image_ids": [1, 2, 3]}})
+
+    image_ids: list[int] = Field(
+        min_length=1, max_length=30, description="`POST /uploads/images`로 받은 id들. 이 순서대로 맨 뒤에 붙는다"
+    )
+
+
 class ArtworkImportRequest(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {"artwork_ids": [1, 2]}})
 
@@ -186,7 +197,7 @@ class ArtworkResponse(BaseModel):
     exhibition_id: int
     position: int = Field(description="전시 안에서의 순서 (1부터). \"01 바다의 오후\"의 번호")
     image: ArtworkImageResponse
-    title: str
+    title: str | None = Field(description="제목이 없으면 null (관람 화면에서는 '무제')")
     description: str | None
     year: int | None
     medium: str | None
@@ -213,7 +224,7 @@ class MyArtworkItem(BaseModel):
     """내 작품 불러오기 (D4-2) 목록 항목."""
 
     id: int
-    title: str
+    title: str | None
     image_url: str
     year: int | None
     medium: str | None

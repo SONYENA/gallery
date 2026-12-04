@@ -7,6 +7,7 @@ from artworks import repository
 from artworks.models import Artwork
 from artworks.options import MAX_ARTWORKS_PER_EXHIBITION
 from artworks.schemas import (
+    ArtworkBulkCreateRequest,
     ArtworkCreateRequest,
     ArtworkImageResponse,
     ArtworkImportRequest,
@@ -152,13 +153,18 @@ def list_mine(db: Session, user: User, exclude_exhibition_id: int | None) -> MyA
 # ---------- 추가·수정·삭제 ----------
 
 
+def _blank_to_none(value):
+    # 빈 글자는 비운 것으로 본다.
+    return None if value == "" else value
+
+
 def create(db: Session, user: User, exhibition: Exhibition, data: ArtworkCreateRequest) -> Artwork:
     _ensure_room(db, exhibition, 1)
     artwork = Artwork(
         exhibition_id=exhibition.id,
         position=repository.next_position(db, exhibition.id),
         image=get_owned_image(db, data.image_id, user.id, "image_id"),
-        **{name: getattr(data, name) for name in INFO_FIELDS},
+        **{name: _blank_to_none(getattr(data, name)) for name in INFO_FIELDS},
     )
     db.add(artwork)
     db.flush()
@@ -175,9 +181,7 @@ def update(
     fields = data.model_fields_set
     for name in INFO_FIELDS:
         if name in fields:
-            value = getattr(data, name)
-            # 빈 글자는 비운 것으로 본다.
-            setattr(artwork, name, None if value == "" else value)
+            setattr(artwork, name, _blank_to_none(getattr(data, name)))
     if "image_id" in fields:
         artwork.image = get_owned_image(db, data.image_id, user.id, "image_id")
     if "tags" in fields:
@@ -185,6 +189,37 @@ def update(
     _touch(exhibition)
     db.commit()
     return artwork
+
+
+def bulk_create(
+    db: Session, user: User, exhibition: Exhibition, data: ArtworkBulkCreateRequest
+) -> list[Artwork]:
+    """사진 여러 장으로 제목 없는 작품을 한 번에 만든다 (D1). 하나라도 잘못되면 아무것도 만들지 않는다."""
+    image_ids = list(dict.fromkeys(data.image_ids))
+    _ensure_room(db, exhibition, len(image_ids))
+    images = [get_owned_image(db, image_id, user.id, "image_ids") for image_id in image_ids]
+    position = repository.next_position(db, exhibition.id)
+    created = []
+    for offset, image in enumerate(images):
+        artwork = Artwork(exhibition_id=exhibition.id, position=position + offset, image=image)
+        db.add(artwork)
+        db.flush()
+        blocks.append_artwork(db, exhibition.id, artwork.id)
+        created.append(artwork)
+    _touch(exhibition)
+    db.commit()
+    return created
+
+
+def update_style_all(db: Session, exhibition: Exhibition, data: ArtworkStyleRequest) -> list[Artwork]:
+    """모든 작품 스타일 한번에 바꾸기 (D1). 보낸 항목만 모든 작품에 적용한다."""
+    artworks = repository.list_by_exhibition(db, exhibition.id)
+    for artwork in artworks:
+        for name in data.model_fields_set:
+            setattr(artwork, name, getattr(data, name))
+    _touch(exhibition)
+    db.commit()
+    return artworks
 
 
 def update_style(db: Session, artwork: Artwork, exhibition: Exhibition, data: ArtworkStyleRequest) -> Artwork:
