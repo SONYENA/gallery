@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from core.exceptions import AppError
 from follows import repository
 from follows.schemas import FollowListResponse, FollowResponse, FollowUser
+from notifications import service as notifications
 from users.models import User
 from users.service import get_profile
 
@@ -32,6 +33,8 @@ def follow(db: Session, viewer: User, user_id: int) -> FollowResponse:
         except IntegrityError:
             # 같은 요청이 동시에 들어와 이미 추가된 경우. 결과는 같으므로 성공으로 본다.
             db.rollback()
+        else:
+            notifications.on_follow(db, viewer, target)
     return _result(db, viewer, target)
 
 

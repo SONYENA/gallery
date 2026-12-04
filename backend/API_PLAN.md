@@ -16,7 +16,7 @@
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` ✅ | ✅ |
 | 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` ✅ | ✅ |
-| 6 | 오픈 예약 (E3, E4), `notifications` (15), 실시간 관람자 수 (10-1) | ⬜ |
+| 6 | 오픈 예약 (E3, E4) ✅, `notifications` (15) ✅, 실시간 관람자 수 (10-1) | 🟡 |
 | 7 | `search`, `recommendations` | ⬜ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
@@ -137,6 +137,23 @@
 - **발행 필수 항목:** 제목, 카테고리, 대표 이미지, 테마, 레이아웃, 작품 1점 이상. 빠지면 422 `EXHIBITION_NOT_READY`와 함께 `errors`에 빠진 항목을 모두 알려줍니다. 발행 후에는 필수 항목을 비울 수 없습니다.
 - **코드 값:** 카테고리 `travel` 여행 · `daily` 일상 · `landscape` 풍경 · `portrait` 인물 · `film` 필름사진 · `music` 음악 · `art` 전시·예술 · `etc` 기타 / 테마 `modern_white` · `warm_beige` · `dark_gallery` · `classic_wood` / 레이아웃 `wall` · `grid` · `slide` / 글꼴 `serif` 명조 · `sans` 고딕 / 표지 `image_full` · `image_title` · `title_only` / 공개 범위 `public` · `followers` · `link` · `private`
 - 장소는 `GET /places/search` 결과 항목을 그대로 `place`에 보내면 됩니다.
+
+## 오픈 예약 ✅ (화면 E3, E4, D6 "또는 오픈 예약하기") — `exhibitions` 안에 있음
+
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| POST | `/exhibitions/{id}/schedule` | 👤 | 오픈 예약 (E4). 다시 보내면 시각·옵션 변경 |
+| DELETE | `/exhibitions/{id}/schedule` | 👤 | 예약 취소 → 임시저장 |
+| POST | `/exhibitions/{id}/publish` | 👤 | 바로 발행. 예약 중이던 전시는 지금 열리고 오픈 알림이 감 |
+| PUT / DELETE | `/exhibitions/{id}/open-alert` | 🔑 | 오픈 알림 받기 / 취소 (E3) |
+
+- 요청: `{opens_at, notify_followers, show_poster_before_open, show_live_viewers}`. `opens_at`은 시간대를 붙여 보냅니다 (`2026-12-20T18:00:00+09:00`). 시간대가 없으면 한국 시간으로 봅니다. 1분 뒤 ~ 1년 안.
+- 발행 조건(필수 항목, 작품 1점)은 바로 발행과 같습니다.
+- 예약하면 `status: "scheduled"`, 정한 시각이 되면 서버가 자동으로 `published`로 바꿉니다 (30초마다 확인).
+- 오픈 전 (E3): `show_poster_before_open`이면 전시회 상세(`GET /exhibitions/{id}`, `/e/{slug}`)만 볼 수 있습니다. 응답의 `opening`에 오픈 일시, 기다리는 사람 수(`waiting_count`), 내가 신청했는지(`is_waiting`)가 있고, `artwork_count`로 "작품 12점"을 보여줍니다. 작품·전시 구성·방명록·댓글·좋아요는 오픈 후에 열립니다. 홈·작가 목록에도 오픈 후에 나옵니다.
+- 알림: 오픈 하루 전에 신청한 사람에게 "D-1", 오픈 때 신청한 사람 + (`notify_followers`면) 이웃에게 "오픈했어요". 예약이 24시간도 안 남았으면 D-1 알림은 건너뜁니다.
+- `show_live_viewers`는 공개 설정(`settings`)에도 있고, 실시간 관람자 수 기능은 아직 ⬜입니다.
+- 내 전시회 목록 개수에 `scheduled`가 추가됐고, `?status=scheduled`로 거를 수 있습니다.
 
 ## artworks ✅ (화면 D1~D3, D4-2, 10-4)
 
@@ -276,6 +293,33 @@
 - 공개 설정에 `allow_artwork_comments`(기본 true)가 추가됐습니다 (D6). 끄면 새 댓글은 422 `COMMENTS_DISABLED`, 기존 댓글은 작가 본인만 봅니다.
 - 발행한 전시회의 작품에만 남길 수 있고, "좋아요 수 표시" 설정과 링크 공개의 `?share_slug=`는 방명록과 같습니다.
 
+## notifications ✅ (화면 15)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| GET | `/notifications?category=&limit=&offset=` | 🔑 | 알림 목록, 최근 순. `unread_count` 포함 |
+| GET | `/notifications/unread-count` | 🔑 | 안 읽은 알림 수 (종 아이콘 빨간 점). 30초쯤마다 호출 |
+| POST | `/notifications/read-all?category=` | 🔑 | 모두 읽음 (종류 지정 가능) |
+| POST | `/notifications/{id}/read` | 🔑 | 하나 읽음 (눌렀을 때) |
+
+**앱 안 알림만 (팀 결정: 웹으로 시연).** 웹 푸시는 없습니다.
+
+| type | category (필터 칩) | 문구 예 | 받는 사람 |
+|---|---|---|---|
+| `exhibition_opened` | exhibition 전시 | mina님의 전시 도시의 빛이 오픈했어요 | 오픈 알림 신청자 + 이웃 |
+| `exhibition_opening_soon` | exhibition 전시 | jun님의 전시 오픈이 D-1 남았어요 | 오픈 알림 신청자 |
+| `exhibition_like` | like 좋아요 | sumin님이 내 전시를 좋아해요 | 작가 |
+| `artwork_like` | like 좋아요 | soo님 외 3명이 작품을 좋아해요 | 작가 |
+| `guestbook` | guestbook 방명록 | hyeon님이 방명록을 남겼어요 "사진 너무 좋아요!" | 작가 |
+| `artwork_comment` | comment 댓글 | ○○님이 작품에 댓글을 남겼어요 "…" | 작가 |
+| `comment_reply` | comment 댓글 | ○○님이 내 댓글에 답글을 남겼어요 "…" | 원래 댓글 쓴 사람 |
+| `follow` | follow 이웃 | jiwoo님이 나를 이웃으로 추가했어요 | 추가된 사람 |
+
+- 각 알림: `message`(그대로 보여주면 됨), `actor`(프로필 사진, 굵게 표시할 이름), `others_count`, `exhibition`/`artwork`(눌렀을 때 이동), `preview`, `is_read`, `created_at`
+- 좋아요는 읽기 전까지 같은 대상끼리 묶입니다 ("외 N명"). 이웃 추가·취소를 반복해도 알림은 하나만 남습니다.
+- 내가 한 일은 나에게 알리지 않습니다. 전시·작품이 지워지면 관련 알림도 지워집니다.
+- 필터 칩 순서 (디자인): 전체 · 전시(`exhibition`) · 댓글(`comment`) · 좋아요(`like`) · 방명록(`guestbook`) · 이웃(`follow`)
+
 ## search (화면 6)
 
 | 메서드 | 경로 | 인증 | 설명 |
@@ -302,6 +346,5 @@
 | 추천 검색어: 운영자가 고름 / 자동 (추천 전시는 자동으로 결정) | `search` |
 | AI 추천에 쓸 서비스 | `recommendations` |
 | 이메일 입력란 (로그인만 지원, 가입에는 없음) | `signup`, `users` |
-| 알림: 앱 안 알림만 / 웹 푸시까지 (15) | `notifications` |
 | 실시간 관람자 수를 얼마나 빨리 반영할지 (10-1, E4) | `exhibitions` |
 | 화면 없는 기능: 설정(로그아웃·탈퇴·비밀번호 변경), 신고 | 새 앱 |

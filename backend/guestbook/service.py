@@ -13,6 +13,7 @@ from guestbook import repository
 from guestbook.models import GuestbookEntry
 from guestbook.schemas import GuestbookCreateRequest, GuestbookEntryResponse, GuestbookListResponse
 from likes.schemas import LikeResponse
+from notifications import service as notifications
 from users.models import User
 
 
@@ -87,6 +88,7 @@ def create(
     entry = GuestbookEntry(exhibition_id=exhibition.id, author=user, content=data.content)
     db.add(entry)
     db.commit()
+    notifications.on_guestbook(db, user, exhibition, data.content)
     return to_responses(db, [entry], exhibition, user)[0]
 
 

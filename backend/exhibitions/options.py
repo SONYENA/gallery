@@ -23,4 +23,5 @@ Font = Literal["serif", "sans"]
 CoverStyle = Literal["image_full", "image_title", "title_only"]
 # 화면 D6
 Visibility = Literal["public", "followers", "link", "private"]
-Status = Literal["draft", "published"]
+# scheduled: 오픈 예약 (E4). 오픈 시각이 되면 published로 바뀐다.
+Status = Literal["draft", "scheduled", "published"]

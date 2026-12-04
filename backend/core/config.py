@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     kakao_rest_api_key: SecretStr | None = None
     # Jamendo 개발자 페이지에서 발급한 Client ID. 배경음악을 고르고 받을 때만 쓴다.
     jamendo_client_id: str | None = None
+    # 오픈 예약 전시를 열고 D-1 알림을 보내는 백그라운드 작업 (테스트에서는 끈다)
+    run_background_jobs: bool = True
 
 
 @lru_cache

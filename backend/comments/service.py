@@ -22,6 +22,7 @@ from exhibitions import service as exhibitions
 from exhibitions.models import Exhibition
 from exhibitions.schemas import OwnerResponse
 from likes.schemas import LikeResponse
+from notifications import service as notifications
 from users.models import User
 
 
@@ -142,7 +143,7 @@ def create(
         raise AppError(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "COMMENTS_DISABLED", "이 전시회는 작품 댓글을 받지 않습니다."
         )
-    parent_id = None
+    parent_id = parent_author_id = None
     if data.parent_id is not None:
         parent = repository.get(db, data.parent_id)
         if parent is None or parent.artwork_id != artwork.id or parent.is_deleted:
@@ -154,9 +155,11 @@ def create(
             )
         # 답글은 한 단계만: 답글에 답글을 달면 원래 댓글 아래로 붙인다.
         parent_id = parent.parent_id or parent.id
+        parent_author_id = parent.author_id
     comment = ArtworkComment(artwork_id=artwork.id, author=user, parent_id=parent_id, content=data.content)
     db.add(comment)
     db.commit()
+    notifications.on_comment(db, user, artwork, exhibition, data.content, parent_author_id)
     return to_responses(db, [comment], exhibition, user)[0]
 
 

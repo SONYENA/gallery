@@ -5,14 +5,16 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.exceptions import ErrorResponse
-from exhibitions import service
+from exhibitions import opening, service
 from exhibitions.schemas import (
     AuthorExhibitionsResponse,
     BasicInfoRequest,
     DesignRequest,
     ExhibitionResponse,
     MyExhibitionsResponse,
+    OpenAlertResponse,
     PublishCheckResponse,
+    ScheduleRequest,
     SettingsRequest,
 )
 from likes import service as likes
@@ -53,7 +55,7 @@ def list_mine(
     user: CurrentUser,
     db: DbSession,
     status_filter: Annotated[
-        Literal["published", "draft"] | None,
+        Literal["published", "draft", "scheduled"] | None,
         Query(alias="status", description="비우면 전체"),
     ] = None,
 ) -> MyExhibitionsResponse:
@@ -98,7 +100,7 @@ def list_by_author(
 def get(
     exhibition_id: ExhibitionId, viewer: OptionalUser, db: DbSession, request: Request
 ) -> ExhibitionResponse:
-    exhibition = service.get_viewable(db, exhibition_id, viewer)
+    exhibition = service.get_viewable(db, exhibition_id, viewer, allow_teaser=True)
     likes.record_view(db, exhibition, viewer, request)
     return service.to_response(db, exhibition, viewer)
 
@@ -116,7 +118,7 @@ def get(
 def get_by_slug(
     slug: Annotated[str, Path(max_length=20)], viewer: OptionalUser, db: DbSession, request: Request
 ) -> ExhibitionResponse:
-    exhibition = service.get_by_slug(db, slug, viewer)
+    exhibition = service.get_by_slug(db, slug, viewer, allow_teaser=True)
     likes.record_view(db, exhibition, viewer, request)
     return service.to_response(db, exhibition, viewer)
 
@@ -189,7 +191,68 @@ def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession)
 )
 def publish(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> ExhibitionResponse:
     exhibition = service.get_owned(db, exhibition_id, user)
-    return service.to_response(db, service.publish(db, exhibition), user)
+    return service.to_response(db, opening.publish(db, exhibition), user)
+
+
+@router.post(
+    "/exhibitions/{exhibition_id}/schedule",
+    response_model=ExhibitionResponse,
+    summary="오픈 예약 (E4)",
+    description=(
+        "발행 조건(필수 항목)을 확인하고 오픈 예정(`scheduled`)으로 바꿉니다. 정한 시각이 되면 자동으로 발행되고, "
+        "오픈 알림을 받기로 한 사람과 (`notify_followers`면) 이웃에게 알림이 갑니다. 하루 전에는 'D-1' 알림이 갑니다. "
+        "이미 예약한 전시는 다시 보내면 시각·옵션이 바뀝니다. 지금 바로 열려면 `POST /exhibitions/{id}/publish`."
+    ),
+    responses=OWNER_ONLY,
+)
+def schedule(
+    exhibition_id: ExhibitionId, data: ScheduleRequest, user: CurrentUser, db: DbSession
+) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(db, opening.schedule(db, exhibition, data), user)
+
+
+@router.delete(
+    "/exhibitions/{exhibition_id}/schedule",
+    response_model=ExhibitionResponse,
+    summary="오픈 예약 취소",
+    description="임시저장 상태로 돌아갑니다.",
+    responses=OWNER_ONLY,
+)
+def cancel_schedule(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession) -> ExhibitionResponse:
+    exhibition = service.get_owned(db, exhibition_id, user)
+    return service.to_response(db, opening.cancel(db, exhibition), user)
+
+
+@router.put(
+    "/exhibitions/{exhibition_id}/open-alert",
+    response_model=OpenAlertResponse,
+    summary="오픈 알림 받기 (E3)",
+    description="오픈 예정 전시에만 됩니다 (422 `NOT_SCHEDULED`). 이미 신청했어도 200입니다.",
+    responses=OWNER_ONLY,
+)
+def add_open_alert(
+    exhibition_id: ExhibitionId,
+    user: CurrentUser,
+    db: DbSession,
+    share_slug: Annotated[str | None, Query(max_length=20, description="링크 공개 전시를 공유 링크로 본 경우")] = None,
+) -> OpenAlertResponse:
+    return opening.add_alert(db, user, exhibition_id, share_slug)
+
+
+@router.delete(
+    "/exhibitions/{exhibition_id}/open-alert",
+    response_model=OpenAlertResponse,
+    summary="오픈 알림 받기 취소",
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
+def remove_open_alert(
+    exhibition_id: ExhibitionId,
+    user: CurrentUser,
+    db: DbSession,
+    share_slug: Annotated[str | None, Query(max_length=20, description="링크 공개 전시를 공유 링크로 본 경우")] = None,
+) -> OpenAlertResponse:
+    return opening.remove_alert(db, user, exhibition_id, share_slug)
 
 
 @router.delete(

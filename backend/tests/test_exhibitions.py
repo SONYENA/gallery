@@ -94,6 +94,7 @@ def test_create_draft_with_defaults(client):
         "allow_artwork_comments": True,
         "allow_save_share": False,
         "auto_close_after_end": True,
+        "show_live_viewers": True,
     }
     assert res["design"]["music"] is None and res["design"]["music_autoplay"] is True
 
@@ -391,7 +392,7 @@ def test_my_exhibitions(client):
     new_exhibition(client, other_headers)
 
     res = client.get(MINE, headers=headers).json()
-    assert res["counts"] == {"all": 3, "published": 2, "draft": 1}
+    assert res["counts"] == {"all": 3, "published": 2, "draft": 1, "scheduled": 0}
     assert len(res["items"]) == 3
     assert res["items"][0]["id"] == draft_id  # 최근 수정 순
 

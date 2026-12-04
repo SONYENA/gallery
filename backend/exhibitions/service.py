@@ -17,6 +17,7 @@ from exhibitions.schemas import (
     ExhibitionResponse,
     ExhibitionSummary,
     MyExhibitionsResponse,
+    OpeningResponse,
     OwnerResponse,
     PlaceResponse,
     PublishCheck,
@@ -66,10 +67,18 @@ def is_closed(exhibition: Exhibition) -> bool:
     )
 
 
-def _can_view(db: Session, exhibition: Exhibition, viewer: User | None, via_link: bool) -> bool:
+def _can_view(
+    db: Session, exhibition: Exhibition, viewer: User | None, via_link: bool, allow_teaser: bool = False
+) -> bool:
+    """allow_teaser: 오픈 예정 전시의 포스터 화면(E3)을 보여줄지. 작품·방명록 등은 오픈 전에는 막는다."""
     if viewer is not None and viewer.id == exhibition.owner_id:
         return True
-    if exhibition.status != "published" or is_closed(exhibition):
+    if is_closed(exhibition):
+        return False
+    if exhibition.status == "scheduled":
+        if not (allow_teaser and exhibition.show_poster_before_open):
+            return False
+    elif exhibition.status != "published":
         return False
     match exhibition.visibility:
         case "public":
@@ -91,7 +100,12 @@ def get_owned(db: Session, exhibition_id: int, user: User) -> Exhibition:
 
 
 def get_viewable(
-    db: Session, exhibition_id: int, viewer: User | None, share_slug: str | None = None
+    db: Session,
+    exhibition_id: int,
+    viewer: User | None,
+    share_slug: str | None = None,
+    *,
+    allow_teaser: bool = False,
 ) -> Exhibition:
     """share_slug: 링크 공개 전시를 공유 링크로 들어온 사람이 작품·좋아요 API를 쓸 때 함께 보낸다."""
     exhibition = repository.get(db, exhibition_id)
@@ -101,14 +115,14 @@ def get_viewable(
         and exhibition.share_slug is not None
         and secrets.compare_digest(exhibition.share_slug, share_slug)
     )
-    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=via_link):
+    if exhibition is None or not _can_view(db, exhibition, viewer, via_link, allow_teaser):
         raise _not_found()
     return exhibition
 
 
-def get_by_slug(db: Session, slug: str, viewer: User | None) -> Exhibition:
+def get_by_slug(db: Session, slug: str, viewer: User | None, *, allow_teaser: bool = False) -> Exhibition:
     exhibition = repository.get_by_slug(db, slug)
-    if exhibition is None or not _can_view(db, exhibition, viewer, via_link=True):
+    if exhibition is None or not _can_view(db, exhibition, viewer, True, allow_teaser):
         raise _not_found()
     return exhibition
 
@@ -175,6 +189,7 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
             allow_artwork_comments=e.allow_artwork_comments,
             allow_save_share=e.allow_save_share,
             auto_close_after_end=e.auto_close_after_end,
+            show_live_viewers=e.show_live_viewers,
         ),
         stats=StatsResponse(
             view_count=e.view_count,
@@ -182,6 +197,16 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
             is_liked=viewer is not None and likes.exhibition_liked(db, viewer.id, e.id),
             guestbook_count=guestbook_count(db, e, viewer),
         ),
+        artwork_count=artworks.count_by_exhibition(db, e.id),
+        opening=OpeningResponse(
+            opens_at=e.opens_at,
+            notify_followers=e.notify_followers_on_open,
+            show_poster_before_open=e.show_poster_before_open,
+            waiting_count=repository.count_alerts(db, e.id),
+            is_waiting=viewer is not None and repository.has_alert(db, viewer.id, e.id),
+        )
+        if e.status == "scheduled"
+        else None,
         share_slug=e.share_slug,
         owner=OwnerResponse.model_validate(e.owner),
         published_at=e.published_at,
@@ -237,11 +262,14 @@ def list_by_author(
 def list_mine(db: Session, user: User, status_filter: str | None) -> MyExhibitionsResponse:
     counts = repository.count_by_status(db, user.id)
     published, draft = counts.get("published", 0), counts.get("draft", 0)
+    scheduled = counts.get("scheduled", 0)
     exhibitions = repository.list_by_owner(db, user.id, status_filter)
     like_counts = likes.exhibition_like_counts(db, [e.id for e in exhibitions])
     artwork_counts = artworks.counts_by_exhibitions(db, [e.id for e in exhibitions])
     return MyExhibitionsResponse(
-        counts=StatusCounts(all=published + draft, published=published, draft=draft),
+        counts=StatusCounts(
+            all=published + draft + scheduled, published=published, draft=draft, scheduled=scheduled
+        ),
         items=[
             ExhibitionSummary(
                 id=e.id,
@@ -320,7 +348,7 @@ def _save(db: Session, exhibition: Exhibition) -> Exhibition:
     try:
         _validate_dates(exhibition)
         # 이미 발행한 전시에서 필수 항목을 지우면 화면이 깨지므로 막는다.
-        if exhibition.status == "published":
+        if exhibition.status in ("published", "scheduled"):
             _ensure_publishable(db, exhibition)
     except AppError:
         db.rollback()
