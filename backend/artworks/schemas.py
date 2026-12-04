@@ -198,6 +198,9 @@ class ArtworkResponse(BaseModel):
         description="좋아요 수. 전시회의 '좋아요 수 표시'가 꺼져 있으면 작가 본인이 아니면 null"
     )
     is_liked: bool = Field(description="내가 좋아요를 눌렀는지. 로그인 안 했으면 false")
+    comment_count: int = Field(
+        description="댓글 수 (답글 포함). '작품 댓글 허용'이 꺼져 있으면 작가 본인이 아니면 0"
+    )
     created_at: Annotated[datetime, AfterValidator(_utc)]
     updated_at: Annotated[datetime, AfterValidator(_utc)]
 

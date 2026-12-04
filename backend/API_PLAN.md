@@ -12,11 +12,12 @@
 |---|---|---|
 | 0 | `core` 보강 (Alembic) | ✅ |
 | 1 | `signup`, `login` | ✅ |
-| 2 | `users` 확장 | ✅ (이웃 수·전시회 수는 해당 앱에서 추가) |
+| 2 | `users` 확장 | ✅ |
 | 3 | `uploads`, `places`, `music` | ✅ |
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` | 🟡 |
-| 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `home` | 🟡 |
-| 6 | `search`, `recommendations` | ⬜ |
+| 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` | 🟡 |
+| 6 | 오픈 예약 (E3, E4), `notifications` (15), 실시간 관람자 수 (10-1) | ⬜ |
+| 7 | `search`, `recommendations` | ⬜ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
 
@@ -240,6 +241,25 @@
 - 링크 공개 전시는 `?share_slug=`를 함께 보냅니다 (목록, 작성, 좋아요).
 - 수정 기능은 디자인에 없어서 만들지 않았습니다.
 
+## comments ✅ (화면 10-4 ~ 10-7, D6)
+
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| GET | `/artworks/{id}/comments?sort=latest\|likes&limit=&offset=` | 🌐 | 최상위 댓글 목록 + 각 댓글의 답글 수 (10-5) |
+| GET | `/comments/{id}/replies?limit=&offset=` | 🌐 | 답글 목록, 오래된 순 (10-7 "답글 2개 보기") |
+| POST | `/artworks/{id}/comments` | 🔑 | 댓글 남기기. 답글이면 `parent_id` (10-6) |
+| PATCH | `/comments/{id}` | 🔑 | 내 댓글 수정 (10-7) |
+| DELETE | `/comments/{id}` | 🔑 | 글쓴이 또는 전시 작가가 삭제 (10-7) |
+| PUT / DELETE | `/comments/{id}/like` | 🔑 | 댓글 좋아요 / 취소 |
+
+- 목록 응답: `{comment_count, total, items}`. `comment_count`는 답글 포함 전체 수("댓글 28"), `total`은 최상위 댓글 수(페이지 넘김용)입니다.
+- 각 댓글: `author`, `is_artist`("작가" 배지), `content`, `like_count`, `is_liked`, `reply_count`, `can_edit`, `can_delete`, `is_deleted`, `created_at`, `edited_at`
+- 답글은 한 단계만: 답글에 답글을 달면 같은 댓글 아래로 붙습니다.
+- 답글이 달린 댓글을 지우면 "삭제된 댓글입니다"로 남고(`is_deleted: true`, 내용·작성자 null), 마지막 답글까지 지워지면 사라집니다.
+- 작품 응답에 `comment_count`가 있습니다 (10-4).
+- 공개 설정에 `allow_artwork_comments`(기본 true)가 추가됐습니다 (D6). 끄면 새 댓글은 422 `COMMENTS_DISABLED`, 기존 댓글은 작가 본인만 봅니다.
+- 발행한 전시회의 작품에만 남길 수 있고, "좋아요 수 표시" 설정과 링크 공개의 `?share_slug=`는 방명록과 같습니다.
+
 ## search (화면 6)
 
 | 메서드 | 경로 | 인증 | 설명 |
@@ -266,6 +286,7 @@
 | 글 블록 서식 저장 형식 | `blocks` |
 | 이번 주 추천 전시, 추천 검색어: 운영자가 고름 / 자동 | `home`, `search` |
 | AI 추천에 쓸 서비스 | `recommendations` |
-| 작품 댓글 (10-4에 댓글 수 28 표시, 화면 없음) | 새 앱 또는 제외 |
 | 이메일 입력란 (로그인만 지원, 가입에는 없음) | `signup`, `users` |
-| 화면 없는 기능: 알림, 설정(로그아웃·탈퇴·비밀번호 변경), 신고 | 새 앱 |
+| 알림: 앱 안 알림만 / 웹 푸시까지 (15) | `notifications` |
+| 실시간 관람자 수를 얼마나 빨리 반영할지 (10-1, E4) | `exhibitions` |
+| 화면 없는 기능: 설정(로그아웃·탈퇴·비밀번호 변경), 신고 | 새 앱 |

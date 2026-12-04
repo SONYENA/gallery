@@ -7,6 +7,7 @@ from core.database import Base, engine
 # 테이블을 가진 앱의 models를 모두 불러와야 Alembic이 변경을 감지한다.
 # 새 앱에 models.py를 만들면 여기에 한 줄 추가한다.
 import artworks.models  # noqa: F401, E402
+import comments.models  # noqa: F401, E402
 import exhibitions.models  # noqa: F401, E402
 import follows.models  # noqa: F401, E402
 import guestbook.models  # noqa: F401, E402

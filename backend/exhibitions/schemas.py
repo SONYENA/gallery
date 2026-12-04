@@ -149,6 +149,7 @@ class SettingsRequest(BaseModel):
                 "visibility": "public",
                 "allow_guestbook": True,
                 "show_like_count": True,
+                "allow_artwork_comments": True,
                 "allow_save_share": False,
                 "auto_close_after_end": True,
             }
@@ -161,6 +162,7 @@ class SettingsRequest(BaseModel):
     )
     allow_guestbook: bool | None = None
     show_like_count: bool | None = None
+    allow_artwork_comments: bool | None = None
     allow_save_share: bool | None = None
     auto_close_after_end: bool | None = None
 
@@ -209,6 +211,7 @@ class SettingsResponse(BaseModel):
     visibility: Visibility
     allow_guestbook: bool
     show_like_count: bool
+    allow_artwork_comments: bool
     allow_save_share: bool
     auto_close_after_end: bool
 

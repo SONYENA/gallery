@@ -172,6 +172,7 @@ def to_response(db: Session, exhibition: Exhibition, viewer: User | None) -> Exh
             visibility=e.visibility,
             allow_guestbook=e.allow_guestbook,
             show_like_count=e.show_like_count,
+            allow_artwork_comments=e.allow_artwork_comments,
             allow_save_share=e.allow_save_share,
             auto_close_after_end=e.auto_close_after_end,
         ),

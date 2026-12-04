@@ -21,6 +21,7 @@ from core.exceptions import AppError
 from exhibitions import service as exhibitions
 from exhibitions import repository as exhibition_repository
 from exhibitions.models import Exhibition
+from comments import repository as comments
 from likes import repository as likes
 from uploads.service import get_owned_image
 from users.models import User
@@ -38,10 +39,18 @@ def _touch(exhibition: Exhibition) -> None:
     exhibition.updated_at = datetime.now(UTC)
 
 
+def _visible_comment_count(exhibition: Exhibition, viewer: User | None, count: int) -> int:
+    """'작품 댓글 허용'을 끄면 작가 본인만 기존 댓글을 볼 수 있다 (comments.service.is_visible과 같은 규칙)."""
+    if exhibition.allow_artwork_comments or (viewer is not None and viewer.id == exhibition.owner_id):
+        return count
+    return 0
+
+
 def to_responses(db: Session, artworks: list[Artwork], viewer: User | None) -> list[ArtworkResponse]:
     ids = [a.id for a in artworks]
     like_counts = likes.artwork_like_counts(db, ids)
     liked = likes.liked_artwork_ids(db, viewer.id, ids) if viewer is not None else set()
+    comment_counts = comments.count_by_artworks(db, ids)
     responses = []
     for artwork in artworks:
         exhibition = exhibition_repository.get(db, artwork.exhibition_id)
@@ -63,6 +72,7 @@ def to_responses(db: Session, artworks: list[Artwork], viewer: User | None) -> l
                     exhibition, viewer, like_counts.get(artwork.id, 0)
                 ),
                 is_liked=artwork.id in liked,
+                comment_count=_visible_comment_count(exhibition, viewer, comment_counts.get(artwork.id, 0)),
                 created_at=artwork.created_at,
                 updated_at=artwork.updated_at,
             )
