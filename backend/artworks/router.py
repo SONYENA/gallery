@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from artworks import service
 from artworks.schemas import (
+    ArtworkBulkCreateRequest,
     ArtworkCreateRequest,
     ArtworkImportRequest,
     ArtworkListResponse,
@@ -63,6 +64,40 @@ def create(
 
 
 @router.post(
+    "/exhibitions/{exhibition_id}/artworks/bulk",
+    response_model=ArtworkListResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="사진 여러 장 한번에 추가 (D1)",
+    description=(
+        "사진을 먼저 `POST /uploads/images`로 한 장씩 올린 뒤 받은 id들을 보냅니다 (한 번에 30장까지). "
+        "사진마다 제목 없는 작품이 보낸 순서대로 맨 뒤에 생깁니다. 제목·설명은 `PATCH /artworks/{id}`로 채웁니다. "
+        "하나라도 잘못된 사진이 있으면 아무것도 만들지 않습니다."
+    ),
+    responses=OWNER_ONLY,
+)
+def bulk_create(
+    exhibition_id: ExhibitionId, data: ArtworkBulkCreateRequest, user: CurrentUser, db: DbSession
+) -> ArtworkListResponse:
+    exhibition = exhibitions.get_owned(db, exhibition_id, user)
+    created = service.bulk_create(db, user, exhibition, data)
+    return ArtworkListResponse(items=service.to_responses(db, created, user))
+
+
+@router.patch(
+    "/exhibitions/{exhibition_id}/artworks/style",
+    response_model=ArtworkListResponse,
+    summary="모든 작품 스타일 한번에 바꾸기 (D1)",
+    description="보낸 항목만 이 전시회의 모든 작품에 적용합니다. 작품 하나만 바꾸려면 `PATCH /artworks/{id}/style`.",
+    responses=OWNER_ONLY,
+)
+def update_style_all(
+    exhibition_id: ExhibitionId, data: ArtworkStyleRequest, user: CurrentUser, db: DbSession
+) -> ArtworkListResponse:
+    exhibition = exhibitions.get_owned(db, exhibition_id, user)
+    return ArtworkListResponse(items=service.to_responses(db, service.update_style_all(db, exhibition, data), user))
+
+
+@router.post(
     "/exhibitions/{exhibition_id}/artworks/import",
     response_model=ArtworkListResponse,
     status_code=status.HTTP_201_CREATED,
@@ -112,7 +147,7 @@ def get(
     "/artworks/{artwork_id}",
     response_model=ArtworkResponse,
     summary="작품 정보 수정",
-    description="보낸 항목만 바뀌고, null을 보내면 비웁니다. 사진·제목·태그는 비울 수 없습니다 (태그를 모두 지우려면 `[]`).",
+    description="보낸 항목만 바뀌고, null이나 빈 글자를 보내면 비웁니다. 사진·태그는 비울 수 없습니다 (태그를 모두 지우려면 `[]`).",
     responses=OWNER_ONLY,
 )
 def update(artwork_id: ArtworkId, data: ArtworkUpdateRequest, user: CurrentUser, db: DbSession) -> ArtworkResponse:

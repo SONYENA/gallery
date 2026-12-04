@@ -90,7 +90,7 @@ class BlocksSaveRequest(BaseModel):
 class BlockArtwork(BaseModel):
     id: int
     number: int = Field(description="작품 번호 (\"01 바다의 오후\"의 01)")
-    title: str
+    title: str | None = Field(description="제목이 없으면 null")
     image_url: str
     year: int | None
     medium: str | None
