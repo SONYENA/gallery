@@ -17,7 +17,7 @@
 | 4 | `exhibitions` ✅, `artworks` ✅, `blocks` ✅ | ✅ |
 | 5 | `follows` ✅, `likes` ✅, `guestbook` ✅, `comments` ✅, `home` ✅ | ✅ |
 | 6 | 오픈 예약 (E3, E4) ✅, `notifications` (15) ✅, 실시간 관람자 수 (10-1) ✅ | ✅ |
-| 7 | `search` ✅, `recommendations` | 🟡 |
+| 7 | `search` ✅, `recommendations` ✅ | ✅ |
 
 `follows`는 5단계에 있지만, 4단계에서 "이웃 공개" 권한을 검사할 때 필요합니다. 그래서 테이블은 4단계에서 먼저 만듭니다.
 
@@ -350,10 +350,23 @@
 - 사람 구분은 조회수와 같습니다 (로그인: 계정, 아니면 IP·브라우저 해시). 10분 넘은 신호는 서버가 지웁니다.
 - 링크 공개 전시는 `?share_slug=`를 함께 보냅니다.
 
-## recommendations (화면 7, 8)
+## recommendations ✅ (화면 7, 8)
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
+| POST | `/recommendations` | 🔑 | 원하는 전시 문장(`query`) + 분위기(`moods`)로 공개 전시 3개 추천. "다시 추천받기"는 `exclude_ids` |
+
+**AI 서비스: Google Gemini (팀 결정, 요금 때문에 GPT에서 변경).** [Google AI Studio](https://aistudio.google.com)에서 받은 키를 `.env`에 `GEMINI_API_KEY`, 쓸 모델 이름을 `GEMINI_MODEL`로 넣으면 동작합니다.
+
+- 요청: `{query, moods, exclude_ids}`. `query`(100자)와 `moods` 중 하나는 있어야 합니다.
+  - 분위기 코드: `calm` 차분한 · `warm` 따뜻한 · `emotional` 감성적인 · `lively` 활기찬 · `vintage` 빈티지한 · `modern` 모던한
+- 응답: `{source, items: [{exhibition, reason}]}`. `exhibition`은 홈 카드와 같고, `reason`이 08의 한 줄 설명입니다.
+- 동작: 공개 전시 중 단어가 맞는 전시 + 인기 전시로 후보를 최대 50개 만들고, 후보의 제목·부제·소개·카테고리·태그를 Gemini에 보내 3개와 추천 이유를 받습니다. 후보에 없는 전시를 고르면 버립니다.
+- **Gemini를 쓸 수 없으면** (키 없음, 오류, 이상한 응답) 단어 매칭으로 대신 추천하고 `source: "keyword"`가 됩니다. 이유는 전시 부제나 소개 첫 문장입니다.
+- 한 사람당 1분에 5번 (넘으면 429 `TOO_MANY_REQUESTS`). 서버 프로세스마다 따로 셉니다.
+- ⚠️ 사용자가 입력한 문장과 공개 전시 정보가 Google로 전송됩니다. 무료 사용량으로 쓰면 Google이 입력 내용을 서비스 개선에 쓸 수 있습니다.
+
+---|---|---|---|
 | POST | `/recommendations` | 🔑 | 원하는 전시 문장 + 분위기(차분한, 따뜻한 등)를 받아 전시 3개 추천 |
 
 ❓ 사용할 AI 서비스와 추천 방식을 정해야 합니다.
@@ -364,6 +377,5 @@
 
 | 항목 | 영향 받는 앱 |
 |---|---|
-| AI 추천에 쓸 서비스 | `recommendations` |
 | 이메일 입력란 (로그인만 지원, 가입에는 없음) | `signup`, `users` |
-| 화면 없는 기능: 설정(로그아웃·탈퇴·비밀번호 변경), 신고 | 새 앱 |
+| 화면 없는 기능: 비밀번호 변경·탈퇴·신고 → **디자인에 없어서 만들지 않음 (팀 결정)**. 화면이 생기면 추가 | `users`, `reports` |

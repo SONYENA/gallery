@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     kakao_rest_api_key: SecretStr | None = None
     # Jamendo 개발자 페이지에서 발급한 Client ID. 배경음악을 고르고 받을 때만 쓴다.
     jamendo_client_id: str | None = None
+    # AI 전시 추천 (07, 08). Google AI Studio에서 받은 키와 모델 이름.
+    # 둘 중 하나라도 없으면 AI 없이 단어 매칭으로 추천한다.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     # 오픈 예약 전시를 열고 D-1 알림을 보내는 백그라운드 작업 (테스트에서는 끈다)
     run_background_jobs: bool = True
 
