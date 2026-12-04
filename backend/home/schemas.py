@@ -26,11 +26,24 @@ class ExhibitionCard(BaseModel):
     published_at: Annotated[datetime | None, AfterValidator(_utc)]
 
 
+class UpcomingCard(BaseModel):
+    """오픈 예정 전시 카드 (04 "haneul · 7월 20일 오후 6시 오픈 · 이웃 214명 대기 중 · D-3")."""
+
+    id: int
+    title: str | None
+    category: Category | None
+    cover_image_url: str | None
+    owner: OwnerResponse
+    opens_at: Annotated[datetime, AfterValidator(_utc)] = Field(description="오픈 일시. D-day는 프론트에서 한국 시간으로 계산")
+    waiting_count: int = Field(description="오픈 알림을 받기로 한 사람 수")
+
+
 class HomeResponse(BaseModel):
     featured: ExhibitionCard | None = Field(
         description="이번 주의 추천 전시. 최근 7일 좋아요를 가장 많이 받은 전시. 공개 전시가 없으면 null"
     )
     popular: list[ExhibitionCard] = Field(description="지금 인기 있는 전시회 (추천 전시는 빼고)")
+    upcoming: list[UpcomingCard] = Field(description="오픈 예정 전시. 오픈이 가까운 순으로 5개")
 
 
 class ExhibitionListResponse(BaseModel):

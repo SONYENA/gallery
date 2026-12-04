@@ -98,7 +98,7 @@ def test_hidden_like_count(client):
 
 
 def test_empty_home(client):
-    assert client.get(f"{API}/home").json() == {"featured": None, "popular": []}
+    assert client.get(f"{API}/home").json() == {"featured": None, "popular": [], "upcoming": []}
 
 
 def test_categories(client, db):
@@ -114,3 +114,34 @@ def test_categories(client, db):
     assert travel["exhibition_count"] == 2
     assert travel["cover_image_url"] == second["cover_image_url"]  # 가장 인기 있는 전시의 표지
     assert items[1] == {"code": "daily", "label": "일상", "cover_image_url": None, "exhibition_count": 0}
+
+
+# ---------- 오픈 예정 전시 (04) ----------
+
+
+def test_upcoming(client, db):
+    from tests.test_opening import ready_exhibition, schedule
+
+    author, headers = create_user(client, "author")
+    _, fan = create_user(client, "fan01")
+    now = datetime.now(UTC)
+    later = ready_exhibition(client, headers)
+    schedule(client, headers, later, now + timedelta(days=5))
+    sooner = ready_exhibition(client, headers)
+    schedule(client, headers, sooner, now + timedelta(days=3))
+    client.put(f"{BASE}/{sooner}/open-alert", headers=fan)
+    # 목록에 나오면 안 되는 것: 포스터 비공개, 이웃 공개, 바로 발행한 전시
+    hidden = ready_exhibition(client, headers)
+    schedule(client, headers, hidden, now + timedelta(days=1), show_poster_before_open=False)
+    followers = ready_exhibition(client, headers, visibility="followers")
+    schedule(client, headers, followers, now + timedelta(days=1))
+    published(client, headers)
+
+    upcoming = client.get(f"{API}/home").json()["upcoming"]
+    assert [e["id"] for e in upcoming] == [sooner, later]  # 오픈이 가까운 순
+    first = upcoming[0]
+    assert first["waiting_count"] == 1 and first["owner"]["id"] == author["id"]
+    assert first["title"] == "스물셋의 여름" and first["cover_image_url"]
+    assert datetime.fromisoformat(first["opens_at"]) > now
+    # 오픈 예정 전시는 인기 목록에는 없다.
+    assert sooner not in [e["id"] for e in client.get(f"{API}/home").json()["popular"]]

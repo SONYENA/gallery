@@ -3,6 +3,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from exhibitions import repository as exhibition_repository
 from exhibitions import service as exhibitions
 from exhibitions.models import Exhibition
 from exhibitions.options import CATEGORIES
@@ -14,6 +15,7 @@ from home.schemas import (
     ExhibitionCard,
     ExhibitionListResponse,
     HomeResponse,
+    UpcomingCard,
 )
 from likes import repository as likes
 from users.models import User
@@ -21,6 +23,7 @@ from users.models import User
 # "인기"는 최근 이 기간 동안 받은 좋아요 수로 정한다.
 POPULAR_WINDOW = timedelta(days=7)
 HOME_POPULAR_SIZE = 10
+HOME_UPCOMING_SIZE = 5
 
 
 def popular_range() -> tuple[date, datetime]:
@@ -52,7 +55,19 @@ def home(db: Session, viewer: User | None) -> HomeResponse:
     today, since = popular_range()
     _, top = repository.list_public(db, today, since, None, "popular", HOME_POPULAR_SIZE + 1, 0)
     items = cards(db, top, viewer)
-    return HomeResponse(featured=items[0] if items else None, popular=items[1:])
+    upcoming = [
+        UpcomingCard(
+            id=e.id,
+            title=e.title,
+            category=e.category,
+            cover_image_url=e.cover_image.url if e.cover_image else None,
+            owner=OwnerResponse.model_validate(e.owner),
+            opens_at=e.opens_at,
+            waiting_count=exhibition_repository.count_alerts(db, e.id),
+        )
+        for e in repository.list_upcoming(db, datetime.now(UTC), HOME_UPCOMING_SIZE)
+    ]
+    return HomeResponse(featured=items[0] if items else None, popular=items[1:], upcoming=upcoming)
 
 
 def list_public(

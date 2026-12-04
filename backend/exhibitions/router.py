@@ -184,7 +184,7 @@ def publish_check(exhibition_id: ExhibitionId, user: CurrentUser, db: DbSession)
     response_model=ExhibitionResponse,
     summary="전시회 발행 (D7)",
     description=(
-        "필수 항목(제목, 카테고리, 대표 이미지, 테마, 레이아웃, 작품 1점 이상)을 확인하고 발행합니다. "
+        "필수 항목(제목, 카테고리, 대표 이미지, 테마, 작품 1점 이상)을 확인하고 발행합니다. "
         "빠진 항목이 있으면 422와 함께 `errors`에 모두 알려줍니다. 이미 발행한 전시는 그대로 돌려줍니다."
     ),
     responses=OWNER_ONLY,

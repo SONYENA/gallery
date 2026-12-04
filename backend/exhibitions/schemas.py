@@ -124,7 +124,7 @@ class DesignRequest(BaseModel):
     )
 
     theme: Theme | None = None
-    layout: Layout | None = None
+    layout: Layout | None = Field(default=None, description="선택 사항 (C3에서 빠짐). 프론트가 기본 배치를 정함")
     background_color: HexColor | None = None
     accent_color: HexColor | None = None
     font: Font | None = None

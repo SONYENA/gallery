@@ -250,7 +250,7 @@ def test_publish_check_and_publish(client):
     check = client.get(f"{BASE}/{exhibition_id}/publish-check", headers=headers).json()
     assert check["ready"] is False
     assert check["checks"][0]["missing"] == ["title", "category", "cover_image_id"]
-    assert check["checks"][1]["missing"] == ["theme", "layout"]
+    assert check["checks"][1]["missing"] == ["theme"]
     assert check["checks"][2] == {
         "key": "artworks", "label": "작품 0점 등록", "done": False, "missing": ["artworks"],
     }
@@ -259,7 +259,7 @@ def test_publish_check_and_publish(client):
     res = client.post(f"{BASE}/{exhibition_id}/publish", headers=headers)
     assert res.status_code == 422 and res.json()["code"] == "EXHIBITION_NOT_READY"
     assert [e["field"] for e in res.json()["errors"]] == [
-        "title", "category", "cover_image_id", "theme", "layout", "artworks",
+        "title", "category", "cover_image_id", "theme", "artworks",
     ]
 
     make_ready(client, headers, exhibition_id)
@@ -409,3 +409,21 @@ def test_delete(client):
     assert client.delete(f"{BASE}/{exhibition['id']}", headers=headers).status_code == 204
     assert client.get(f"{BASE}/{exhibition['id']}", headers=headers).status_code == 404
     assert client.get(f"/api/v1/e/{exhibition['share_slug']}").status_code == 404
+
+
+def test_layout_is_optional(client):
+    """C3 디자인에서 레이아웃 선택이 빠져서, 테마만 골라도 발행할 수 있다."""
+    _, headers = create_user(client)
+    exhibition_id = new_exhibition(client, headers)
+    image = upload(client, headers, make_image()).json()
+    client.patch(
+        f"{BASE}/{exhibition_id}",
+        headers=headers,
+        json={"title": "스물셋의 여름", "category": "travel", "cover_image_id": image["id"]},
+    )
+    client.patch(f"{BASE}/{exhibition_id}/design", headers=headers, json={"theme": "warm_beige"})
+    client.post(f"{BASE}/{exhibition_id}/artworks", headers=headers, json={"image_id": image["id"]})
+    check = client.get(f"{BASE}/{exhibition_id}/publish-check", headers=headers).json()
+    assert check["ready"] is True
+    res = client.post(f"{BASE}/{exhibition_id}/publish", headers=headers)
+    assert res.status_code == 200 and res.json()["design"]["layout"] is None
