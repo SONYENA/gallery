@@ -12,9 +12,11 @@ INTERVAL_SECONDS = 30
 def _run_once() -> None:
     # 순환 import를 피하려고 여기서 불러온다.
     from exhibitions.opening import run_due
+    from likes.service import cleanup_presence
 
     with SessionLocal() as db:
         result = run_due(db)
+        cleanup_presence(db)
     if any(result.values()):
         logger.info("오픈 예약 처리: %s", result)
 

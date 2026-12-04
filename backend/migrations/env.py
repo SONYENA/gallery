@@ -16,6 +16,7 @@ import likes.models  # noqa: F401, E402
 import login.models  # noqa: F401, E402
 import music.models  # noqa: F401, E402
 import notifications.models  # noqa: F401, E402
+import search.models  # noqa: F401, E402
 import uploads.models  # noqa: F401, E402
 import users.models  # noqa: F401, E402
 

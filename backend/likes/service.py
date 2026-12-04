@@ -11,7 +11,7 @@ from core.exceptions import AppError
 from exhibitions import service as exhibitions
 from exhibitions.models import Exhibition
 from likes import repository
-from likes.schemas import LikeResponse
+from likes.schemas import LikeResponse, PresenceResponse
 from notifications import service as notifications
 from users.models import User
 
@@ -148,3 +148,34 @@ def record_view(db: Session, exhibition: Exhibition, viewer: User | None, reques
         db.rollback()
     finally:
         db.expire(exhibition, ["view_count"])
+
+
+# ---------- 지금 관람 중 (10-1) ----------
+
+# 관람 화면은 30초마다 신호를 보낸다. 신호가 한 번 늦어도 빠지지 않게 1분 안에 보낸 사람을 센다
+# (exhibitions.service.live_viewer_count).
+
+
+def heartbeat(
+    db: Session, exhibition_id: int, viewer: User | None, request: Request, share_slug: str | None
+) -> PresenceResponse:
+    """관람 중이라는 신호. 작가 본인은 세지 않는다."""
+    exhibition = exhibitions.get_viewable(db, exhibition_id, viewer, share_slug)
+    if exhibition.status == "published" and not (viewer is not None and viewer.id == exhibition.owner_id):
+        key = _viewer_key(request, viewer)
+        now = datetime.now(UTC)
+        try:
+            if not repository.touch_presence(db, exhibition.id, key, now):
+                repository.add_presence(db, exhibition.id, key, now)
+            db.commit()
+        except (IntegrityError, OperationalError):
+            # 같은 사람이 동시에 두 번 보낸 경우. 하나만 있으면 된다.
+            db.rollback()
+    return PresenceResponse(live_viewer_count=exhibitions.live_viewer_count(db, exhibition, viewer))
+
+
+def cleanup_presence(db: Session) -> int:
+    """오래된 관람 신호를 지운다 (백그라운드 작업)."""
+    removed = repository.delete_stale_presence(db, datetime.now(UTC) - timedelta(minutes=10))
+    db.commit()
+    return removed

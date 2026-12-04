@@ -22,6 +22,7 @@ from login.router import router as login_router
 from music.router import router as music_router
 from notifications.router import router as notifications_router
 from places.router import router as places_router
+from search.router import router as search_router
 from signup.router import router as signup_router
 from uploads.router import router as uploads_router
 from users.router import router as users_router
@@ -56,6 +57,7 @@ app.include_router(signup_router, prefix="/api/v1")
 app.include_router(login_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(home_router, prefix="/api/v1")
+app.include_router(search_router, prefix="/api/v1")
 app.include_router(follows_router, prefix="/api/v1")
 app.include_router(uploads_router, prefix="/api/v1")
 app.include_router(places_router, prefix="/api/v1")

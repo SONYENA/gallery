@@ -21,7 +21,7 @@ def test_like_exhibition(client):
     exhibition = published(client, author_headers)
     url = f"{BASE}/{exhibition['id']}/like"
 
-    assert exhibition["stats"] == {"view_count": 0, "like_count": 0, "is_liked": False, "guestbook_count": 0}
+    assert exhibition["stats"] == {"view_count": 0, "like_count": 0, "is_liked": False, "guestbook_count": 0, "live_viewer_count": 0}
     res = client.put(url, headers=viewer_headers)
     assert res.status_code == 200
     assert res.json() == {"is_liked": True, "like_count": 1}

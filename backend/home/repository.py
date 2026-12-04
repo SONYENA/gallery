@@ -1,14 +1,14 @@
 from datetime import date, datetime
 from typing import Literal
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from exhibitions.models import Exhibition
 from likes.models import ExhibitionLike
 
 
-def _public(today: date, category: str | None) -> Select:
+def public_exhibitions(today: date, category: str | None) -> Select:
     """누구나 볼 수 있는 전시: 발행 + 전체 공개 + 기간이 끝나 자동 비공개되지 않음."""
     query = select(Exhibition).where(
         Exhibition.status == "published",
@@ -33,13 +33,16 @@ def list_public(
     limit: int,
     offset: int,
     exclude_id: int | None = None,
+    where: ColumnElement[bool] | None = None,
 ) -> tuple[int, list[Exhibition]]:
     """인기순: since 이후 받은 좋아요 수 → 전체 좋아요 수 → 최근 발행 순.
     최신순: 최근 발행 순.
     """
-    query = _public(today, category)
+    query = public_exhibitions(today, category)
     if exclude_id is not None:
         query = query.where(Exhibition.id != exclude_id)
+    if where is not None:
+        query = query.where(where)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
 
     latest = (Exhibition.published_at.desc(), Exhibition.id.desc())

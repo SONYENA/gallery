@@ -47,3 +47,18 @@ class ExhibitionView(Base):
     )
     viewer_key: Mapped[str] = mapped_column(String(64), primary_key=True)
     viewed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now)
+
+
+class ExhibitionPresence(Base):
+    """지금 관람 중인 사람 (10-1 "지금 12명 관람 중"). 관람 화면이 30초마다 신호를 보낸다.
+
+    viewer_key는 조회수와 같은 방식 (로그인한 사람은 user id, 아니면 IP·브라우저 해시).
+    """
+
+    __tablename__ = "exhibition_presence"
+
+    exhibition_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitions.id", ondelete="CASCADE"), primary_key=True
+    )
+    viewer_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_now, index=True)
