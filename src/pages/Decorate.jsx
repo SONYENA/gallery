@@ -222,7 +222,13 @@ function Decorate() {
     }
   }
 
-  const goBack = () => (step === 2 ? setStep(1) : navigate(-1))
+  // 꾸미기 2단계 → 1단계, 1단계 → 이전 화면(기본 정보)
+  const goBack = () => {
+    if (step === 2) {
+      setStep(1)
+      window.scrollTo(0, 0)
+    } else navigate(-1)
+  }
 
   const frame = { background: 'rgba(120,120,120,.35)', borderRadius: 3 }
   const coverStrip = cover !== 'title_only' && (
@@ -324,6 +330,7 @@ function Decorate() {
       </div>
 
       <div className="bottom-bar">
+        <button type="button" className="btn secondary btn-prev" onClick={goBack} disabled={busy}>이전</button>
         <Button onClick={next} disabled={busy}>{step === 1 ? '다음 · 색상 / 글꼴 / 음악' : '다음 · 작품 등록'}</Button>
       </div>
     </div>

@@ -178,7 +178,10 @@ function PublishSettings() {
       </div>
 
       <div className="bottom-bar" style={{ flexDirection: 'column', gap: 8 }}>
-        <Button onClick={handlePublish} disabled={busy}>전시회 발행하기</Button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn secondary btn-prev" onClick={() => navigate(-1)} disabled={busy}>이전</button>
+          <Button onClick={handlePublish} disabled={busy}>전시회 발행하기</Button>
+        </div>
         <button className="text-link" onClick={goReserve}>또는 오픈 예약하기 ›</button>
       </div>
     </div>

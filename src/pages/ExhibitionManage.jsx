@@ -9,6 +9,7 @@ const FALLBACK = 'linear-gradient(180deg, #e8ddd0, #c2aa92)'
 const dot = (d) => (d ? d.replace(/-/g, '.') : '')
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const IC = {
+  info: <svg width="20" height="20" viewBox="0 0 24 24" {...S}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>,
   pen: <svg width="20" height="20" viewBox="0 0 24 24" {...S}><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>,
   image: <svg width="20" height="20" viewBox="0 0 24 24" {...S}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M4 18l5-5 4 4 3-3 4 4" /></svg>,
   globe: <svg width="20" height="20" viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>,
@@ -66,6 +67,7 @@ function ExhibitionManage() {
         </div>
 
         <div className="manage-btns">
+          <button onClick={() => navigate(`/exhibitions/${ex.id}/edit`, { state: { load: true } })}>{IC.info}<span>기본 정보</span></button>
           <button onClick={() => navigate('/decorate')}>{IC.pen}<span>전시관 꾸미기</span></button>
           <button onClick={() => navigate(`/exhibitions/${ex.id}/artworks`)}>{IC.image}<span>작품 관리</span></button>
           <button onClick={() => navigate('/publish')}>{IC.globe}<span>공개 설정</span></button>

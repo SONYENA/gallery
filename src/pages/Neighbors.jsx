@@ -45,7 +45,6 @@ function Neighbors() {
         <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>내 이웃 {data.mine.total}</button>
         <button className={tab === 'followers' ? 'on' : ''} onClick={() => setTab('followers')}>나를 추가한 이웃 {data.followers.total.toLocaleString()}</button>
       </div>
-      <div className="nb-note">이웃은 한쪽만 추가해도 돼요. 내 이웃의 새 전시를 가장 먼저 볼 수 있어요.</div>
       {error && <div className="field-err">{error}</div>}
       <div className="nb-list">
         {list.length === 0 && <p className="empty">아직 이웃이 없어요.</p>}

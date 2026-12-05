@@ -16,7 +16,11 @@ function Signup() {
   const [loading, setLoading] = useState(false)
 
   const mismatch = pw2 !== '' && pw !== pw2
-  const canSubmit = id.trim() && pw.length >= 8 && pw === pw2 && !loading
+  // 서버 규칙과 같아요: 아이디 4~20자 영문·숫자·밑줄, 비밀번호 8자 이상
+  const idValid = /^[A-Za-z0-9_]{4,20}$/.test(id.trim())
+  const idInvalid = id.trim() !== '' && !idValid
+  const pwShort = pw !== '' && pw.length < 8
+  const canSubmit = idValid && pw.length >= 8 && pw === pw2 && !loading
   
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -45,6 +49,7 @@ function Signup() {
           <div className="field-input">
             <input placeholder="사용할 아이디를 입력해 주세요" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" />
           </div>
+          {idInvalid && <div className="field-err">아이디는 영문·숫자·밑줄(_)로 4~20자예요.</div>}
         </div>
 
         <div className="field">
@@ -55,6 +60,7 @@ function Signup() {
               <Icon name={show ? 'eyeOff' : 'eye'} size={20} />
             </button>
           </div>
+          {pwShort && <div className="field-err">비밀번호는 8자 이상 입력해 주세요.</div>}
         </div>
 
         <div className="field">

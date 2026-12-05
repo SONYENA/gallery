@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
 import Markdown from '../markdown'
 import { player, usePlayer } from '../lib/player'
+import { copyShareLink } from '../lib/share'
 import { getExhibition, listArtworks, getBlocks, likeExhibition, unlikeExhibition, listGuestbook, addGuestbook, getProfile, getAuthorExhibitions, follow, unfollow, mediaUrl, toTrack, sendPresence, CATEGORY } from '../api'
 
 const FALLBACK = 'linear-gradient(180deg, #e8ddd0, #c2aa92)'
@@ -134,6 +135,12 @@ function ExhibitionDetail() {
     } catch (err) {
       setError(err.message || '좋아요를 처리하지 못했어요.')
     }
+  }
+
+  const [toast, setToast] = useState('')
+  const share = async () => {
+    setToast((await copyShareLink(ex)) ? '링크가 복사됐어요!' : '링크를 복사하지 못했어요.')
+    setTimeout(() => setToast(''), 2000)
   }
 
   // 작가를 내가 이웃으로 추가했는지
@@ -271,6 +278,7 @@ function ExhibitionDetail() {
         transition: 'opacity .38s ease',
       }}
     >
+      {toast && <div className="toast">{toast}</div>}
       <Header
         onBack={goBack}
         title={
@@ -371,7 +379,7 @@ function ExhibitionDetail() {
         <button className={liked ? 'btn-like on' : 'btn-like'} onClick={toggleLike}>
           {liked ? '♥' : '♡'} 좋아요 {likeCount.toLocaleString()}
         </button>
-        <button className="btn-share">공유하기</button>
+        <button className="btn-share" onClick={share}>공유하기</button>
       </div>
 
       <div className="guestbook">

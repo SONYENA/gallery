@@ -157,7 +157,8 @@ function PlaceSearch() {
             ))}
           </div>
         )}
-        {!picked && msg && <p className="pl-msg">{msg}</p>}
+        {/* 지도를 못 불러와 예시 데이터를 쓰는 중이면 장소를 고른 뒤에도 알려줘요 */}
+        {msg && (!picked || !hasCoords) && <p className="pl-msg">{msg}</p>}
 
         <div className="pl-map">
           <div ref={mapEl} className="pl-map-canvas" />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { getExhibition, getProfile, follow, unfollow, mediaUrl } from '../api'
+import { copyShareLink } from '../lib/share'
 
 const dot = (d) => (d ? d.replace(/-/g, '.') : '')
 
@@ -12,6 +13,12 @@ function ExhibitionIntro() {
   const [ex, setEx] = useState(null)
   const [owner, setOwner] = useState(null)
   const [error, setError] = useState('')
+  const [toast, setToast] = useState('')
+
+  const share = async () => {
+    setToast((await copyShareLink(ex)) ? '링크가 복사됐어요!' : '링크를 복사하지 못했어요.')
+    setTimeout(() => setToast(''), 2000)
+  }
 
   useEffect(() => {
     getExhibition(id)
@@ -33,7 +40,7 @@ function ExhibitionIntro() {
 
   if (!ex) {
     return (
-      <div className="app no-tab intro">
+      <div className="app no-tab intro-page">
         <div className="intro-cover" style={{ background: 'linear-gradient(180deg, #e8ddd0, #c2aa92)' }}>
           <button onClick={() => navigate(-1)} aria-label="뒤로"><Icon name="back" size={24} /></button>
         </div>
@@ -45,10 +52,11 @@ function ExhibitionIntro() {
   const cover = ex.cover_image_url ? `url(${mediaUrl(ex.cover_image_url)}) center / cover` : 'linear-gradient(180deg, #e8ddd0, #c2aa92)'
 
   return (
-    <div className="app no-tab intro">
+    <div className="app no-tab intro-page">
+      {toast && <div className="toast">{toast}</div>}
       <div className="intro-cover" style={{ background: cover }}>
         <button onClick={() => navigate(-1)} aria-label="뒤로"><Icon name="back" size={24} /></button>
-        <button aria-label="공유" onClick={() => navigator.clipboard?.writeText(window.location.origin + `/exhibitions/${ex.id}`)}>
+        <button aria-label="공유" onClick={share}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
         </button>
       </div>

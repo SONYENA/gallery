@@ -67,6 +67,7 @@ function App() {
         <Route path="/profile/:userId" element={<ProfilePage />} />
 
         <Route path="/exhibitions/new" element={<ExhibitionCreate />} />
+        <Route path="/exhibitions/:id/edit" element={<ExhibitionCreate />} />
         <Route path="/exhibitions/:id" element={<ExhibitionDetail />} />
         <Route path="/exhibitions/:id/manage" element={<ExhibitionManage />} />
         <Route path="/exhibitions/:id/artworks" element={<ArtworkManage />} />
