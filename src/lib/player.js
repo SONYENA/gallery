@@ -6,7 +6,8 @@ let current = null
 let version = 0
 const listeners = new Set()
 // 전시 관람 화면, 작품 보기, 방명록에서는 음악을 이어서 틀고 그 밖의 화면으로 나가면 꺼요
-const KEEP = /^\/(exhibitions\/\d+(\/guestbook)?|artworks\/\d+\/view)\/?$/
+// 꾸미기(/decorate)는 음악 미리듣기 때문에 넣어요 (화면을 나갈 때는 꾸미기 화면이 직접 꺼요)
+const KEEP = /^\/(exhibitions\/\d+(\/guestbook)?|artworks\/\d+\/view|decorate)\/?$/
 let guard = null
 const watch = () => {
   if (guard || typeof window === 'undefined') return

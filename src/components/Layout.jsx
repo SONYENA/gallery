@@ -11,6 +11,8 @@ const TABS = [
   { to: '/', icon: 'user', end: true },
 ]
 
+const FLOW = /^\/(exhibitions\/new|exhibitions\/\d+\/edit|decorate|places|publish)\/?$/
+
 function Layout() {
   const [unread, setUnread] = useState(0)
   const { pathname } = useLocation()
@@ -23,6 +25,15 @@ function Layout() {
     const t = setInterval(load, 30000)
     return () => clearInterval(t)
   }, [pathname])
+
+  // 전시 만들기 단계(기본 정보 → 꾸미기 → 발행)에서는 탭바를 숨겨요. 잘못 눌러 흐름을 벗어나지 않게.
+  if (FLOW.test(pathname)) {
+    return (
+      <div className="app no-tab flow">
+        <Outlet />
+      </div>
+    )
+  }
 
   return (
     <div className="app">
