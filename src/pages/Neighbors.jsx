@@ -1,22 +1,32 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import NavBar from '../components/NavBar'
-import { getMe, getFollowing, getFollowers, follow, unfollow, mediaUrl } from '../api'
+import { getMe, getProfile, getFollowing, getFollowers, follow, unfollow, mediaUrl } from '../api'
 
 const COLORS = ['#d9b894', '#99b0c7', '#9eb285', '#cc998c', '#b8a6cc', '#b29e80']
 
 // C8 이웃 목록
+// /neighbors = 내 이웃, /neighbors?user=12&tab=followers = 다른 사람의 이웃 (프로필에서 숫자를 눌렀을 때)
 function Neighbors() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState('mine')
+  const [params] = useSearchParams()
+  const userId = params.get('user')
+  const [tab, setTab] = useState(params.get('tab') === 'followers' ? 'followers' : 'mine')
   const [data, setData] = useState({ mine: { total: 0, items: [] }, followers: { total: 0, items: [] } })
+  const [owner, setOwner] = useState(null) // 목록 주인 (다른 사람이면 닉네임을 제목에 보여줘요)
   const [error, setError] = useState('')
 
   const load = async () => {
     try {
       const me = await getMe()
-      const [a, b] = await Promise.all([getFollowing(me.id), getFollowers(me.id)])
+      const id = userId || me.id
+      const [a, b, who] = await Promise.all([
+        getFollowing(id, 100),
+        getFollowers(id),
+        String(id) === String(me.id) ? null : getProfile(id),
+      ])
       setData({ mine: a, followers: b })
+      setOwner(who)
     } catch (err) {
       setError(err.message || '이웃 목록을 불러오지 못했어요.')
     }
@@ -24,7 +34,8 @@ function Neighbors() {
 
   useEffect(() => {
     load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
 
   const toggle = async (n) => {
     try {
@@ -40,10 +51,10 @@ function Neighbors() {
 
   return (
     <div className="app no-tab">
-      <NavBar title="이웃" />
+      <NavBar title={owner ? `${owner.nickname}님의 이웃` : '이웃'} />
       <div className="nb-tabs">
-        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>내 이웃 {data.mine.total}</button>
-        <button className={tab === 'followers' ? 'on' : ''} onClick={() => setTab('followers')}>나를 추가한 이웃 {data.followers.total.toLocaleString()}</button>
+        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>{owner ? '이웃' : '내 이웃'} {data.mine.total}</button>
+        <button className={tab === 'followers' ? 'on' : ''} onClick={() => setTab('followers')}>{owner ? `${owner.nickname}님을 추가한 이웃` : '나를 추가한 이웃'} {data.followers.total.toLocaleString()}</button>
       </div>
       {error && <div className="field-err">{error}</div>}
       <div className="nb-list">

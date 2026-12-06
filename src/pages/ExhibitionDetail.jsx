@@ -95,7 +95,9 @@ function WorkItem({ work, index, layout, accent, onOpen }) {
 
 function ExhibitionDetail() {
   const { id } = useParams()
-  const isPreview = useSearchParams()[0].get('preview') === '1' // 작품 완료 후 미리보기
+  const [search] = useSearchParams()
+  const isPreview = search.get('preview') === '1' // 작품 완료 후 미리보기
+  const entered = search.get('enter') === '1' // 입장 연출(포스터)에서 들어옴 → 어둠이 걷히며 시작
   const navigate = useNavigate()
   const [ex, setEx] = useState(null)
   const [works, setWorks] = useState([])
@@ -278,6 +280,7 @@ function ExhibitionDetail() {
         transition: 'opacity .38s ease',
       }}
     >
+      {entered && <div className="enter-curtain" />}
       {toast && <div className="toast">{toast}</div>}
       <Header
         onBack={goBack}

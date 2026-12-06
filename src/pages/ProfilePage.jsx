@@ -31,6 +31,9 @@ function ProfilePage() {
     }
   }
 
+  // 이 사람의 이웃 목록 (내 프로필이면 내 이웃 화면)
+  const neighbors = (t) => (p.is_me ? `/neighbors?tab=${t}` : `/neighbors?user=${p.id}&tab=${t}`)
+
   if (!p) {
     return (
       <div className="pf">
@@ -57,8 +60,8 @@ function ProfilePage() {
 
         <div className="pf-stats">
           <div><b>{(p.exhibition_count ?? exhibitions.length).toLocaleString()}</b><span>전시회</span></div>
-          <div onClick={() => navigate('/neighbors')}><b>{p.follower_count.toLocaleString()}</b><span>나를 추가한 이웃</span></div>
-          <div onClick={() => navigate('/neighbors')}><b>{p.following_count.toLocaleString()}</b><span>이웃</span></div>
+          <div onClick={() => navigate(neighbors('followers'))}><b>{p.follower_count.toLocaleString()}</b><span>{p.is_me ? '나를 추가한 이웃' : `${p.nickname}님을 추가한 이웃`}</span></div>
+          <div onClick={() => navigate(neighbors('mine'))}><b>{p.following_count.toLocaleString()}</b><span>이웃</span></div>
         </div>
 
         <div className="pf-actions">
