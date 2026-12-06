@@ -86,7 +86,7 @@ function ExhibitionIntro() {
         <p className="intro-desc">{ex.description}</p>
         <button className="intro-more" onClick={() => navigate(`/exhibitions/${ex.id}/info`)}>전시 정보 · 작품 · 장소 보기</button>
         <div className="up-fill" />
-        <button className="btn primary" onClick={() => navigate(`/exhibitions/${ex.id}`)}>전시 보러가기</button>
+        <button className="btn primary" onClick={() => navigate(`/exhibitions/${ex.id}/enter`)}>전시 보러가기</button>
       </div>
     </div>
   )

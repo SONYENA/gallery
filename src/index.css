@@ -1596,3 +1596,10 @@ body.viewing .bottom-bar { bottom: 0; }
 .app.flow { padding-bottom: 96px; }
 .app.flow .bottom-bar { bottom: 0; }
 .bottom-bar .btn.btn-prev { flex: 0 0 96px; }
+
+/* 입장 연출: 포스터가 어둠 속으로 사라지고, 전시 화면은 검은 막이 서서히 걷히며 나타나요 */
+.enter2 .enter2-intro > * { transition: opacity 1.2s ease, transform 1.2s ease; }
+.enter2.entering .enter2-intro > * { opacity: 0; transform: scale(.97); }
+.enter2.entering .enter2-top { opacity: 0 !important; transition: opacity 1.2s ease; }
+@keyframes curtainOut { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+.enter-curtain { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; z-index: 60; background: #171413; pointer-events: none; animation: curtainOut 3s ease-in-out .3s forwards; }
