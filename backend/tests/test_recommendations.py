@@ -25,13 +25,19 @@ def ai(monkeypatch):
     """가짜 Gemini. reply에 넣은 답을 돌려주고, 받은 요청을 requests에 남긴다."""
     monkeypatch.setenv("GEMINI_API_KEY", "gm-test")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
     get_settings.cache_clear()
-    state = {"reply": None, "status": 200, "requests": []}
+    # status: 모든 모델의 응답 코드. statuses: 모델 이름별 응답 코드 ("timeout"이면 시간 초과)
+    state = {"reply": None, "status": 200, "statuses": {}, "requests": []}
 
     def handler(request: httpx.Request) -> httpx.Response:
         state["requests"].append(request)
-        if state["status"] != 200:
-            return httpx.Response(state["status"], json={"error": "boom"})
+        model = request.url.path.rsplit("/", 1)[-1].split(":")[0]
+        status = state["statuses"].get(model, state["status"])
+        if status == "timeout":
+            raise httpx.ReadTimeout("timed out", request=request)
+        if status != 200:
+            return httpx.Response(status, json={"error": "boom"})
         content = state["reply"] if isinstance(state["reply"], str) else json.dumps(state["reply"])
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": content}]}}]})
 
@@ -46,6 +52,7 @@ def no_ai(monkeypatch):
     # 빈 값으로 둬야 .env의 진짜 키를 읽지 않는다.
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -139,6 +146,45 @@ def test_ai_error_falls_back(client, world, ai):
     ai["status"] = 500
     body = ask(client, world["viewer"], query="필름").json()
     assert body["source"] == "keyword" and body["items"][0]["exhibition"]["id"] == world["film"]["id"]
+
+
+def _models(ai) -> list[str]:
+    return [r.url.path.rsplit("/", 1)[-1].split(":")[0] for r in ai["requests"]]
+
+
+@pytest.mark.parametrize("first", [503, 429, "timeout"])
+def test_busy_model_retries_with_fallback(client, world, ai, monkeypatch, first):
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "spare-model")
+    get_settings.cache_clear()
+    ai["statuses"] = {"test-model": first}
+    ai["reply"] = {"recommendations": [{"id": world["city"]["id"], "reason": "도시의 밤이에요."}]}
+    body = ask(client, world["viewer"], query="도시").json()
+    assert body["source"] == "ai" and body["items"][0]["exhibition"]["id"] == world["city"]["id"]
+    assert _models(ai) == ["test-model", "spare-model"]
+
+
+def test_both_models_busy_falls_back(client, world, ai, monkeypatch):
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "spare-model")
+    get_settings.cache_clear()
+    ai["status"] = 503
+    body = ask(client, world["viewer"], query="필름").json()
+    assert body["source"] == "keyword"
+    assert _models(ai) == ["test-model", "spare-model"]
+
+
+def test_key_error_does_not_retry(client, world, ai, monkeypatch):
+    # 키가 틀린 것(4xx)은 다른 모델로 해도 같아서 바로 단어 매칭
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "spare-model")
+    get_settings.cache_clear()
+    ai["status"] = 403
+    assert ask(client, world["viewer"], query="필름").json()["source"] == "keyword"
+    assert _models(ai) == ["test-model"]
+
+
+def test_no_fallback_model_tries_once(client, world, ai):
+    ai["status"] = 503
+    assert ask(client, world["viewer"], query="필름").json()["source"] == "keyword"
+    assert _models(ai) == ["test-model"]
 
 
 def test_exclude_for_retry(client, world, ai):
