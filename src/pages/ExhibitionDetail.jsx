@@ -104,7 +104,7 @@ function ExhibitionDetail() {
   const [blocks, setBlocks] = useState(null) // 관람 순서대로 작품·글·구분선
   const [gb, setGb] = useState({ total: 0, items: [] })
   const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState(0)
+  const [likeCount, setLikeCount] = useState(null) // null = 작가가 좋아요 수를 숨김
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [live, setLive] = useState(null) // 지금 관람 중인 사람 수
@@ -120,7 +120,7 @@ function ExhibitionDetail() {
         if (e.status === 'scheduled' && !e.is_owner) { navigate(`/exhibitions/${id}/upcoming`, { replace: true }); return }
         setEx(e)
         setLiked(e.stats.is_liked)
-        setLikeCount(e.stats.like_count ?? 0)
+        setLikeCount(e.stats.like_count)
       })
       .catch((err) => setError(err.message || '전시회를 찾을 수 없어요.'))
       .finally(() => setLoading(false))
@@ -292,7 +292,7 @@ function ExhibitionDetail() {
         }
         right={
           ex.is_owner ? (
-            <span onClick={() => navigate(`/exhibitions/${ex.id}/manage`)}>⋯</span>
+            <button className="draft-btn" style={{ color: 'inherit', fontSize: 14 }} onClick={() => navigate(`/exhibitions/${ex.id}/manage`)}>수정</button>
           ) : null
         }
       />
@@ -331,7 +331,7 @@ function ExhibitionDetail() {
       </div>
 
       <div className="ex-meta" style={{ display: 'flex', gap: 16, padding: '0 20px 12px' }}>
-        <span>♡ {likeCount.toLocaleString()}</span>
+        {likeCount != null && <span>♡ {likeCount.toLocaleString()}</span>}
         <span>💬 {ex.stats.guestbook_count.toLocaleString()}</span>
         <span>👁 {ex.stats.view_count.toLocaleString()}</span>
       </div>
@@ -380,7 +380,7 @@ function ExhibitionDetail() {
 
       <div className="action-row">
         <button className={liked ? 'btn-like on' : 'btn-like'} onClick={toggleLike}>
-          {liked ? '♥' : '♡'} 좋아요 {likeCount.toLocaleString()}
+          {liked ? '♥' : '♡'} 좋아요{likeCount != null ? ` ${likeCount.toLocaleString()}` : ''}
         </button>
         <button className="btn-share" onClick={share}>공유하기</button>
       </div>

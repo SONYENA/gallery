@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import status
@@ -11,7 +12,12 @@ from exhibitions.models import Exhibition
 from exhibitions.schemas import OwnerResponse
 from guestbook import repository
 from guestbook.models import GuestbookEntry
-from guestbook.schemas import GuestbookCreateRequest, GuestbookEntryResponse, GuestbookListResponse
+from guestbook.schemas import (
+    GuestbookCreateRequest,
+    GuestbookEntryResponse,
+    GuestbookListResponse,
+    GuestbookUpdateRequest,
+)
 from likes.schemas import LikeResponse
 from notifications import service as notifications
 from users.models import User
@@ -45,7 +51,9 @@ def to_responses(
             like_count=exhibitions.visible_like_count(exhibition, viewer, counts.get(e.id, 0)),
             is_liked=e.id in liked,
             can_delete=viewer is not None and (viewer.id == e.author_id or _is_owner(exhibition, viewer)),
+            can_edit=viewer is not None and viewer.id == e.author_id,
             created_at=e.created_at,
+            edited_at=e.edited_at,
         )
         for e in entries
     ]
@@ -89,6 +97,18 @@ def create(
     db.add(entry)
     db.commit()
     notifications.on_guestbook(db, user, exhibition, data.content)
+    return to_responses(db, [entry], exhibition, user)[0]
+
+
+def update(db: Session, user: User, entry_id: int, data: GuestbookUpdateRequest) -> GuestbookEntryResponse:
+    """내가 쓴 글만 고칠 수 있다. 전시 작가도 남의 글은 못 고친다."""
+    entry = repository.get(db, entry_id)
+    if entry is None or entry.author_id != user.id:
+        raise _not_found()
+    exhibition = exhibition_repository.get(db, entry.exhibition_id)
+    entry.content = data.content
+    entry.edited_at = datetime.now(UTC)
+    db.commit()
     return to_responses(db, [entry], exhibition, user)[0]
 
 

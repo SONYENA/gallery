@@ -64,7 +64,7 @@ function ExhibitionIntro() {
         <h1 className="intro-title">{ex.title || '제목 없는 전시'}</h1>
         <div className="intro-date">{ex.start_date ? `${dot(ex.start_date)} ~ ${dot(ex.end_date)}` : '기간 미정'}</div>
         <div className="intro-stats">
-          <span><Icon name="heart" size={14} /> {(ex.stats.like_count ?? 0).toLocaleString()}</span>
+          {ex.stats.like_count != null && <span><Icon name="heart" size={14} /> {ex.stats.like_count.toLocaleString()}</span>}
           <span><Icon name="bell" size={14} /> {ex.stats.guestbook_count.toLocaleString()}</span>
           <span><Icon name="eye" size={14} /> {ex.stats.view_count.toLocaleString()}</span>
         </div>

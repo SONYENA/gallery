@@ -19,16 +19,25 @@ def _no_control_chars(value: str) -> str:
     return value
 
 
+Content = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=CONTENT_MAX),
+    AfterValidator(_no_control_chars),
+]
+
+
 class GuestbookCreateRequest(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={"example": {"content": "사진 한 장 한 장이 모두 여름의 온도를 담고 있는 것 같아요."}}
     )
 
-    content: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=CONTENT_MAX),
-        AfterValidator(_no_control_chars),
-    ] = Field(description=f"1~{CONTENT_MAX}자")
+    content: Content = Field(description=f"1~{CONTENT_MAX}자")
+
+
+class GuestbookUpdateRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"content": "수정한 방명록이에요."}})
+
+    content: Content = Field(description=f"1~{CONTENT_MAX}자")
 
 
 class GuestbookEntryResponse(BaseModel):
@@ -41,7 +50,11 @@ class GuestbookEntryResponse(BaseModel):
     )
     is_liked: bool = Field(description="내가 좋아요를 눌렀는지")
     can_delete: bool = Field(description="내가 지울 수 있는지 (글쓴이 또는 전시 작가)")
+    can_edit: bool = Field(description="내가 쓴 글인지 (수정 메뉴)")
     created_at: Annotated[datetime, AfterValidator(_utc)] = Field(description="'2시간 전' 표시는 프론트에서 계산")
+    edited_at: Annotated[datetime | None, AfterValidator(lambda v: _utc(v) if v else v)] = Field(
+        description="수정한 시각. 수정하지 않았으면 null"
+    )
 
 
 class GuestbookListResponse(BaseModel):

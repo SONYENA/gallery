@@ -100,6 +100,26 @@ def test_delete(client, setup):
     assert entries(client, author_headers, exhibition["id"])["total"] == 0
 
 
+def test_edit(client, setup):
+    exhibition, author_headers, _, visitor_headers = setup
+    mine = write(client, visitor_headers, exhibition["id"]).json()
+    assert mine["can_edit"] is True and mine["edited_at"] is None
+
+    # 전시 작가도 남의 글은 못 고친다 (지우는 것만 가능).
+    assert entries(client, author_headers, exhibition["id"])["items"][0]["can_edit"] is False
+    res = client.patch(f"{GUESTBOOK}/{mine['id']}", headers=author_headers, json={"content": "바꿈"})
+    assert res.status_code == 404
+    assert client.patch(f"{GUESTBOOK}/{mine['id']}", json={"content": "바꿈"}).status_code == 401
+    res = client.patch(f"{GUESTBOOK}/{mine['id']}", headers=visitor_headers, json={"content": "   "})
+    assert res.status_code == 422
+
+    res = client.patch(f"{GUESTBOOK}/{mine['id']}", headers=visitor_headers, json={"content": " 다시 써 봤어요 "})
+    assert res.status_code == 200, res.json()
+    assert res.json()["content"] == "다시 써 봤어요" and res.json()["edited_at"] is not None
+    assert entries(client, visitor_headers, exhibition["id"])["items"][0]["content"] == "다시 써 봤어요"
+    assert client.patch(f"{GUESTBOOK}/999999", headers=visitor_headers, json={"content": "x"}).status_code == 404
+
+
 def test_like_and_sort(client, setup):
     exhibition, author_headers, _, visitor_headers = setup
     first = write(client, visitor_headers, exhibition["id"], content="첫 번째").json()

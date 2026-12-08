@@ -158,6 +158,7 @@ export const follow = (userId) => request(`/users/${userId}/follow`, { method: '
 export const unfollow = (userId) => request(`/users/${userId}/follow`, { method: 'DELETE' })
 export const addGuestbook = (exId, content) => request(`/exhibitions/${exId}/guestbook`, json('POST', { content }))
 export const getGuestbook = (exId, sort) => request(`/exhibitions/${exId}/guestbook?sort=${sort}&limit=100`)
+export const updateGuestbook = (entryId, content) => request(`/guestbook/${entryId}`, json('PATCH', { content }))
 export const deleteGuestbook = (entryId) => request(`/guestbook/${entryId}`, { method: 'DELETE' })
 export const likeGuestbook = (entryId) => request(`/guestbook/${entryId}/like`, { method: 'PUT' })
 export const unlikeGuestbook = (entryId) => request(`/guestbook/${entryId}/like`, { method: 'DELETE' })

@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from core.exceptions import ErrorResponse
 from guestbook import service
-from guestbook.schemas import GuestbookCreateRequest, GuestbookEntryResponse, GuestbookListResponse
+from guestbook.schemas import (
+    GuestbookCreateRequest,
+    GuestbookEntryResponse,
+    GuestbookListResponse,
+    GuestbookUpdateRequest,
+)
 from likes.schemas import LikeResponse
 from login.dependencies import CurrentUser, OptionalUser
 
@@ -62,6 +67,17 @@ def create(
     share_slug: ShareSlug = None,
 ) -> GuestbookEntryResponse:
     return service.create(db, user, exhibition_id, data, share_slug)
+
+
+@router.patch(
+    "/guestbook/{entry_id}",
+    response_model=GuestbookEntryResponse,
+    summary="방명록 수정",
+    description="내가 쓴 글만 고칠 수 있습니다 (응답의 `can_edit`). 수정하면 `edited_at`이 채워집니다.",
+    responses=UNAUTHORIZED | NOT_FOUND | {422: {"model": ErrorResponse, "description": "입력값 오류"}},
+)
+def update(entry_id: EntryId, data: GuestbookUpdateRequest, user: CurrentUser, db: DbSession) -> GuestbookEntryResponse:
+    return service.update(db, user, entry_id, data)
 
 
 @router.delete(
