@@ -1,0 +1,18 @@
+# SITE_ADDRESS가 주소(예: 34-64-1-2.sslip.io)면 HTTPS 인증서를 자동으로 받아요.
+# 내 PC에서 시험할 때는 SITE_ADDRESS=:80 (HTTP만)
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# API·업로드 파일은 백엔드로
+	@backend path /api/* /media/* /health
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	# 나머지는 프론트 화면 (새로고침해도 화면이 나오게 index.html로)
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+}

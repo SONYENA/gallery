@@ -1,6 +1,7 @@
 // 백엔드 연결 모음. 아직 화면에서는 쓰지 않아도 돼요 (화면은 mock 데이터로 계속 동작).
 // 주소는 프로젝트 맨 바깥 .env.local 에  VITE_API_URL=서버주소  라고 적어요. (/api/v1 은 붙이지 않아요)
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+// 배포 빌드에서 비워 두면 화면과 같은 주소의 /api 를 써요 (deploy/Caddyfile이 백엔드로 연결)
+const BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 const API = `${BASE_URL}/api/v1`
 
 // ───────── 서버가 쓰는 값 ↔ 화면에 보이는 글자 ─────────
