@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import NavBar from '../components/NavBar'
 import Icon from '../components/Icon'
-import { getGuestbook, addGuestbook, deleteGuestbook, likeGuestbook, unlikeGuestbook } from '../api'
+import { getGuestbook, addGuestbook, updateGuestbook, deleteGuestbook, likeGuestbook, unlikeGuestbook } from '../api'
 
 const dot = (d) => d.replace(/-/g, '.')
 const ago = (iso) => {
@@ -23,6 +23,8 @@ function GuestbookList() {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(null) // 수정 중인 글 id (작품 댓글과 같은 방식: 입력창에서 고쳐요)
+  const inputRef = useRef(null)
 
   const load = (s = sort) =>
     getGuestbook(id, s === '좋아요순' ? 'likes' : 'latest')
@@ -41,11 +43,13 @@ function GuestbookList() {
     setError('')
     setBusy(true)
     try {
-      await addGuestbook(id, text.trim())
+      if (editing != null) await updateGuestbook(editing, text.trim())
+      else await addGuestbook(id, text.trim())
       setText('')
+      setEditing(null)
       await load(sort)
     } catch (err) {
-      setError(err.message || '방명록을 남기지 못했어요.')
+      setError(err.message || (editing != null ? '수정하지 못했어요.' : '방명록을 남기지 못했어요.'))
     } finally {
       setBusy(false)
     }
@@ -62,8 +66,17 @@ function GuestbookList() {
     }
   }
 
+  const startEdit = (g) => {
+    setEditing(g.id)
+    setText(g.content)
+    inputRef.current?.focus()
+  }
+  const cancelEdit = () => { setEditing(null); setText('') }
+
   const remove = async (g) => {
+    if (!window.confirm('방명록을 삭제할까요?')) return
     try {
+      if (editing === g.id) cancelEdit()
       await deleteGuestbook(g.id)
       await load(sort)
     } catch (err) {
@@ -81,14 +94,21 @@ function GuestbookList() {
           ))}
         </div>
 
+        {editing != null && (
+          <div className="gb-editing">
+            <span>방명록 수정 중</span>
+            <button onClick={cancelEdit}>취소</button>
+          </div>
+        )}
         <div className="gb-write">
           <input
+            ref={inputRef}
             placeholder="방명록을 남겨주세요..."
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && add()}
           />
-          <button onClick={add} aria-label="등록" disabled={!text.trim() || busy}>
+          <button onClick={add} aria-label={editing != null ? '수정' : '등록'} disabled={!text.trim() || busy}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b6f55" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l4-1 11-11a2.100 2.100 0 0 0-3-3L5 16z" /></svg>
           </button>
         </div>
@@ -101,12 +121,15 @@ function GuestbookList() {
             <div className="gb-head">
               <div className="gb-avatar">{(c.author.nickname || '?')[0].toUpperCase()}</div>
               <b>{c.author.nickname}</b>
-              <span>{ago(c.created_at)}</span>
+              <span>{ago(c.created_at)}{c.edited_at ? ' · 수정됨' : ''}</span>
             </div>
             <p>{c.content}</p>
             <button className={c.is_liked ? 'gb-like on' : 'gb-like'} onClick={() => like(c)}>
-              <Icon name="heart" size={14} /> {c.like_count ?? 0}
+              <Icon name="heart" size={14} />{c.like_count != null ? ` ${c.like_count}` : ''}
             </button>
+            {c.can_edit && (
+              <button className="gb-like" onClick={() => startEdit(c)}>수정</button>
+            )}
             {c.can_delete && (
               <button className="gb-like" onClick={() => remove(c)}>삭제</button>
             )}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ExhibitionCard from '../components/ExhibitionCard'
-import { getMe, getMyExhibitions, getFollowing, mediaUrl } from '../api'
+import { getMe, getMyExhibitions, getFollowing, logout, mediaUrl } from '../api'
 
 const TABS = [
   { label: '전체', status: '' },
@@ -43,6 +43,12 @@ function MyPage() {
   useEffect(() => {
     getMyExhibitions(filter).then((r) => { setItems(r.items); setCounts(r.counts) }).catch(() => {})
   }, [filter])
+
+  const doLogout = async () => {
+    if (!window.confirm('로그아웃할까요?')) return
+    await logout().catch(() => {})
+    navigate('/login', { replace: true })
+  }
 
   const count = (t) => (t.status === '' ? counts.all : counts[t.status])
   const more = Math.max(0, neighbors.total - neighbors.items.length)
@@ -110,6 +116,10 @@ function MyPage() {
       </div>
 
       <button className="add-dashed" onClick={goNew}>+ 새 전시회 만들기</button>
+
+      <div style={{ textAlign: 'center', padding: '8px 0 24px' }}>
+        <button className="text-link" onClick={doLogout}>로그아웃</button>
+      </div>
     </div>
   )
 }

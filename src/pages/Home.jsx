@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { getHome, listExhibitions, mediaUrl } from '../api'
+import { ddayOf } from '../lib/kst'
 
 const TABS = ['홈', '카테고리', '인기', '최신']
 const FALLBACK = 'linear-gradient(180deg, #e8ddd0, #c2aa92)'
@@ -13,6 +14,7 @@ function Home() {
   const [tab, setTab] = useState('홈')
   const [featured, setFeatured] = useState(null)
   const [list, setList] = useState([])
+  const [upcoming, setUpcoming] = useState([])
   const [error, setError] = useState('')
 
   const handleTab = (t) => {
@@ -27,16 +29,23 @@ function Home() {
     setError('')
     if (tab === '홈') {
       getHome()
-        .then((r) => { setFeatured(r.featured); setList(r.popular) })
+        .then((r) => { setFeatured(r.featured); setList(r.popular); setUpcoming(r.upcoming || []) })
         .catch((err) => setError(err.message || '전시를 불러오지 못했어요.'))
     } else {
       listExhibitions({ sort: tab === '최신' ? 'latest' : 'popular' })
-        .then((r) => { setFeatured(null); setList(r.items) })
+        .then((r) => { setFeatured(null); setList(r.items); setUpcoming([]) })
         .catch((err) => setError(err.message || '전시를 불러오지 못했어요.'))
     }
   }, [tab])
 
   const open = (id) => navigate(`/exhibitions/${id}/intro`)
+
+  // 오픈 예정 카드: "민준 · 12월 11일 오후 6시 오픈 · 3명 대기 중"
+  const openAt = (iso) => {
+    const k = new Date(new Date(iso).getTime() + 9 * 3600000) // 한국 시간
+    const h = k.getUTCHours(), m = k.getUTCMinutes()
+    return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`
+  }
 
   return (
     <div>
@@ -83,6 +92,28 @@ function Home() {
             </button>
           ))}
         </div>
+
+        {upcoming.length > 0 && (
+          <>
+            <h2 className="section-title">오픈 예정 전시회</h2>
+            <div className="upc-list">
+              {upcoming.map((u) => {
+                const d = ddayOf(u.opens_at)
+                return (
+                  <button key={u.id} className="upc-card" onClick={() => navigate(`/exhibitions/${u.id}/upcoming`)}>
+                    <div className="upc-cover" style={{ background: cover(u.cover_image_url) }} />
+                    <div className="upc-text">
+                      <b>{u.title || '제목 없는 전시'}</b>
+                      <span>{u.owner.nickname} · {openAt(u.opens_at)} 오픈</span>
+                      {u.waiting_count > 0 && <span>이웃 {u.waiting_count.toLocaleString()}명 대기 중</span>}
+                    </div>
+                    <em className="upc-dday">{d === 0 ? 'D-DAY' : `D-${d}`}</em>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

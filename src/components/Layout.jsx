@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet, NavLink, useLocation } from 'react-router-dom'
+import { Outlet, NavLink, Navigate, useLocation } from 'react-router-dom'
 import Icon from './Icon'
 import { getUnreadCount, tokens } from '../api'
 
@@ -10,6 +10,9 @@ const TABS = [
   { to: '/alerts', icon: 'bell' },
   { to: '/', icon: 'user', end: true },
 ]
+
+// 로그인 없이도 볼 수 있는 화면 (공유 링크로 들어온 관람객)
+const PUBLIC = /^\/(exhibitions\/\d+|artworks\/\d+\/view)\/?$/
 
 const FLOW = /^\/(exhibitions\/new|exhibitions\/\d+\/edit|decorate|places|publish)\/?$/
 
@@ -25,6 +28,9 @@ function Layout() {
     const t = setInterval(load, 30000)
     return () => clearInterval(t)
   }, [pathname])
+
+  // 로그인하지 않았으면 첫 화면(스플래시 → 로그인)으로
+  if (!tokens.access && !PUBLIC.test(pathname)) return <Navigate to="/splash" replace />
 
   // 전시 만들기 단계(기본 정보 → 꾸미기 → 발행)에서는 탭바를 숨겨요. 잘못 눌러 흐름을 벗어나지 않게.
   if (FLOW.test(pathname)) {
