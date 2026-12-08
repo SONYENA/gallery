@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+backend
+deploy/.env
+.env
+.env.*
+*.local
+.vscode
+.idea
+.claude
