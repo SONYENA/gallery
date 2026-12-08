@@ -128,6 +128,14 @@ def _clean_reason(text: object) -> str | None:
     return line if len(line) <= REASON_MAX else line[: REASON_MAX - 1] + "…"
 
 
+AI_TIMEOUT = 20.0
+AI_TIMEOUT_FIRST = 12.0
+
+
+def _is_busy(status: int) -> bool:
+    return status == 429 or status >= 500
+
+
 def _ask_ai(
     client: httpx.Client, data: RecommendRequest, candidates: list[Exhibition], tags: dict[int, list[str]]
 ) -> list[tuple[int, str]] | None:
@@ -141,23 +149,42 @@ def _ask_ai(
         "moods": [MOODS[m][0] for m in data.moods],
         "candidates": [_describe(e, tags.get(e.id, [])) for e in candidates],
     }
-    try:
-        res = client.post(
-            f"{settings.gemini_base_url.rstrip('/')}/models/{settings.gemini_model}:generateContent",
-            # 키를 주소에 넣으면 로그에 남을 수 있어서 헤더로 보낸다.
-            headers={"x-goog-api-key": key},
-            json={
-                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-                "contents": [{"role": "user", "parts": [{"text": json.dumps(request, ensure_ascii=False)}]}],
-                "generationConfig": {"responseMimeType": "application/json"},
-            },
-        )
-        res.raise_for_status()
-        content = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-        picks = json.loads(content)["recommendations"]
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
-        logger.warning("AI 추천 실패, 단어 매칭으로 대신합니다: %s", error)
-        return None
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": json.dumps(request, ensure_ascii=False)}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }
+    models = [settings.gemini_model]
+    if settings.gemini_fallback_model and settings.gemini_fallback_model != settings.gemini_model:
+        models.append(settings.gemini_fallback_model)
+
+    picks = None
+    for index, model in enumerate(models):
+        has_next = index + 1 < len(models)
+        try:
+            res = client.post(
+                f"{settings.gemini_base_url.rstrip('/')}/models/{model}:generateContent",
+                # 키를 주소에 넣으면 로그에 남을 수 있어서 헤더로 보낸다.
+                headers={"x-goog-api-key": key},
+                json=body,
+                # 예비 모델이 있으면 첫 모델은 조금 일찍 포기한다 (두 번 합쳐도 너무 오래 기다리지 않게).
+                timeout=AI_TIMEOUT_FIRST if has_next else AI_TIMEOUT,
+            )
+            res.raise_for_status()
+            content = res.json()["candidates"][0]["content"]["parts"][0]["text"]
+            picks = json.loads(content)["recommendations"]
+            break
+        except httpx.HTTPError as error:
+            # 모델이 바쁘거나(429·5xx) 늦을 때만 예비 모델로 넘어간다. 키·주소 오류(4xx)는 다시 해도 같다.
+            busy = not isinstance(error, httpx.HTTPStatusError) or _is_busy(error.response.status_code)
+            if busy and has_next:
+                logger.warning("AI 추천: %s 모델이 응답하지 않아 %s 모델로 다시 시도합니다: %s", model, models[index + 1], error)
+                continue
+            logger.warning("AI 추천 실패, 단어 매칭으로 대신합니다: %s", error)
+            return None
+        except (KeyError, IndexError, TypeError, ValueError) as error:
+            logger.warning("AI 추천 실패, 단어 매칭으로 대신합니다: %s", error)
+            return None
 
     allowed = {e.id for e in candidates}
     result: list[tuple[int, str]] = []
