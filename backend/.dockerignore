@@ -1,0 +1,11 @@
+.venv
+**/__pycache__
+.pytest_cache
+.env
+media
+tests
+requirements-dev.txt
+Dockerfile
+README.md
+pytest.ini
+.env.example
