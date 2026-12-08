@@ -1,0 +1,64 @@
+name: Gallery CI/CD
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI - Build Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Environment
+        run: cp deploy/.env.example deploy/.env
+
+      - name: Docker Build
+        working-directory: deploy
+        run: docker compose build
+
+  cd:
+    name: CD - Deploy to Google Cloud
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: gallery-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: gallery-517112
+          workload_identity_provider: projects/622144202825/locations/global/workloadIdentityPools/gallery-github-pool/providers/gallery-github-provider
+          service_account: gallery-github-actions@gallery-517112.iam.gserviceaccount.com
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Deploy to VM
+        run: |
+          gcloud compute ssh gallery-server \
+            --project=gallery-517112 \
+            --zone=asia-northeast3-a \
+            --tunnel-through-iap \
+            --quiet \
+            --command="sudo -n -u suhyeonyu194 -H bash -c 'set -e; cd /home/suhyeonyu194/gallery; git fetch origin main; git merge --ff-only ${GITHUB_SHA}; cd deploy; docker compose up -d --build --wait; docker compose ps'"
