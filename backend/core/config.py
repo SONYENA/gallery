@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # 둘 중 하나라도 없으면 AI 없이 단어 매칭으로 추천한다.
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
+    # 첫 모델이 바쁘거나(429·5xx) 응답이 늦으면 이 모델로 한 번 더 요청한다. 없으면 바로 단어 매칭.
+    gemini_fallback_model: str | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     # 오픈 예약 전시를 열고 D-1 알림을 보내는 백그라운드 작업 (테스트에서는 끈다)
     run_background_jobs: bool = True
